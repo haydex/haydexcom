@@ -1,4 +1,14 @@
 # haydexcom
-Personal Portfolio.
 
-https://haydex.github.io/haydexcom/
+Personal portfolio for HAYDEX (Hayder the astronaut), live at https://www.haydex.com and mirrored at https://haydex.github.io/haydexcom/.
+
+A single static page with no build step:
+
+- `index.html`: content and structure
+- `presentation/index.css`: design tokens (light and dark themes) and layout
+- `behaviour/index.js`: mobile menu, section highlighting, image viewer, copy buttons
+- `images/`, `videos/`: media
+
+To work on it locally, serve the folder (for example `python3 -m http.server`) and open http://localhost:8000.
+
+Note: `images/vtracker.png`, `images/btracker.png`, `images/covid-19.png`, `images/narrative-analysis.png` and `images/haydexfavicon.png` are on the live server but not yet in this repository. Until they are added, the COSMOS cards show a drawn placeholder.
