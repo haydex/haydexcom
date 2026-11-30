@@ -147,6 +147,7 @@
 				"</div>" +
 				'<div class="orbit" id="orbit">' +
 					'<p class="orbit__hint note">tap a planet</p>' +
+					'<a class="orbit__glass" href="' + esc(ASSETS) + 'glass/">See my logo in 3D glass →</a>' +
 				"</div>" +
 			"</section>" +
 			'<section class="stats" aria-label="At a glance">' +

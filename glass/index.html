@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HAYDEX Glass</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one dark studio stage, the glass logo centred, a slim control dock at the bottom.
+   Single deliberate dark look (a photo studio), so no light theme. */
+:root {
+	--stage: #070912;
+	--panel: rgba(16, 20, 34, 0.72);
+	--line: rgba(200, 210, 255, 0.14);
+	--text: #e9ebf5;
+	--muted: #9aa1bd;
+	--pen: #8ea2ff;
+	--pen-ink: #070912;
+	--f-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+	--f-body: "Instrument Sans", "Helvetica Neue", Arial, system-ui, sans-serif;
+	--f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+	color-scheme: dark;
+}
+html, body { height: 100%; }
+body { margin: 0; background: var(--stage); color: var(--text); font-family: var(--f-body); overflow: hidden; }
+canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+canvas#stage:active { cursor: grabbing; }
+.title {
+	position: fixed; z-index: 2;
+	top: calc(18px + env(safe-area-inset-top, 0px));
+	left: max(16px, env(safe-area-inset-left, 0px));
+	right: max(16px, env(safe-area-inset-right, 0px));
+	display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; pointer-events: none;
+}
+.title h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: clamp(1.3rem, 3vw, 1.9rem); letter-spacing: -0.02em; }
+.title p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.eyebrow { font-family: var(--f-mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--pen); }
+.status { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); text-align: right; white-space: nowrap; }
+.dock {
+	position: fixed; z-index: 2;
+	left: 50%; transform: translateX(-50%);
+	bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+	width: min(760px, calc(100vw - 32px));
+	background: var(--panel);
+	-webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+	border: 1px solid var(--line); border-radius: 18px;
+	padding: 12px; display: grid; gap: 10px;
+}
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.row--split { justify-content: space-between; }
+.label { font-family: var(--f-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+.chip, .btn {
+	font: 500 0.88rem var(--f-body); color: var(--text);
+	background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line);
+	border-radius: 999px; padding: 0.42rem 0.85rem; cursor: pointer;
+}
+.chip:hover, .btn:hover { border-color: var(--pen); }
+.chip[aria-pressed="true"] { background: var(--pen); color: var(--pen-ink); border-color: var(--pen); }
+.btn--solid { background: var(--pen); color: var(--pen-ink); border-color: var(--pen); font-weight: 600; }
+.sliders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 14px; }
+.slider { display: grid; gap: 2px; font-size: 0.8rem; color: var(--muted); min-width: 0; }
+.slider span { display: flex; justify-content: space-between; }
+.slider output { font-family: var(--f-mono); color: var(--text); font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--pen); }
+:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.more { display: none; }
+@media (max-width: 640px) {
+	.sliders { grid-template-columns: 1fr; }
+	.dock.is-collapsed .sliders, .dock.is-collapsed .row--materials { display: none; }
+	.more { display: inline-block; }
+}
+.shot {
+	position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; gap: 12px;
+	background: rgba(4, 5, 10, 0.88); padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+	grid-template-rows: minmax(0, 1fr) auto;
+}
+.shot img { max-width: 100%; max-height: 100%; border-radius: 12px; border: 1px solid var(--line); }
+.shot p { margin: 0; color: var(--muted); font-size: 0.88rem; text-align: center; }
+.fallback { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--muted); }
+.loading { position: fixed; inset: 0; display: grid; place-items: center; font-family: var(--f-mono); font-size: 0.8rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; z-index: 1; pointer-events: none; transition: opacity 0.6s ease; }
+.loading.is-done { opacity: 0; }
+</style>
+<script type="importmap">
+{ "imports": {
+	"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+	"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="stage" aria-label="Interactive 3D glass HAYDEX logo. Drag to turn it, scroll or pinch to zoom."></canvas>
+<div class="loading" id="loading">Polishing the glass…</div>
+
+<header class="title">
+	<div>
+		<p class="eyebrow">HAYDEX · Studio</p>
+		<h1>The logo, in glass</h1>
+		<p>Drag to turn it. Scroll or pinch to zoom.</p>
+	</div>
+	<p class="status" id="status"></p>
+</header>
+
+<section class="dock" id="dock" aria-label="Rendering controls">
+	<div class="row row--split">
+		<div class="row">
+			<button class="chip" type="button" id="spin" aria-pressed="true">Auto-rotate</button>
+			<button class="chip" type="button" id="reset">Reset view</button>
+			<button class="chip more" type="button" id="more" aria-expanded="false">Adjust</button>
+		</div>
+		<button class="btn btn--solid" type="button" id="capture">Render 4K still</button>
+	</div>
+	<div class="row row--materials" role="group" aria-label="Glass">
+		<span class="label">Glass</span>
+		<button class="chip" type="button" data-preset="crystal" aria-pressed="true">Crystal</button>
+		<button class="chip" type="button" data-preset="ink">Ink blue</button>
+		<button class="chip" type="button" data-preset="frosted">Frosted</button>
+		<button class="chip" type="button" data-preset="amber">Amber</button>
+		<button class="chip" type="button" data-preset="smoke">Smoke</button>
+	</div>
+	<div class="sliders">
+		<label class="slider"><span>Dispersion <output id="o-dispersion"></output></span><input id="s-dispersion" type="range" min="0" max="10" step="0.1"></label>
+		<label class="slider"><span>Thickness <output id="o-thickness"></output></span><input id="s-thickness" type="range" min="0.05" max="3" step="0.05"></label>
+		<label class="slider"><span>Frost <output id="o-roughness"></output></span><input id="s-roughness" type="range" min="0" max="0.6" step="0.01"></label>
+	</div>
+</section>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
+import { toCreasedNormals, mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+/* Outline traced from images/haydexlogo.png (1776 x 2052 units, y down) */
+const LOGO_PATH = "M819.5 1968.9C785.3 1966.7 777.8 1965.8 758.0 1961.5C749.4 1959.6 735.9 1957.2 728.0 1956.0C719.5 1954.8 708.0 1952.3 700.5 1950.1C693.3 1947.9 682.5 1945.2 676.5 1944.0C670.4 1942.7 661.0 1940.1 655.5 1938.0C650.0 1935.9 641.4 1933.2 636.5 1931.9C631.5 1930.7 623.6 1928.0 618.9 1925.9C614.2 1923.9 607.5 1921.4 603.9 1920.4C600.4 1919.5 592.7 1916.5 587.0 1913.9C581.2 1911.3 574.0 1908.4 571.0 1907.4C567.9 1906.5 562.3 1904.0 558.5 1901.9C554.6 1899.8 548.3 1896.9 544.5 1895.5C540.7 1894.1 537.0 1892.4 536.2 1891.8C535.5 1891.1 529.3 1887.8 522.6 1884.4C501.1 1873.6 488.6 1866.9 487.0 1865.6C486.1 1864.9 482.3 1862.5 478.5 1860.4C474.6 1858.3 468.7 1854.8 465.3 1852.5C461.9 1850.3 453.8 1845.1 447.3 1841.0C440.9 1836.8 433.1 1831.6 430.0 1829.4C427.0 1827.2 418.8 1821.3 412.0 1816.5C389.4 1800.5 354.9 1771.7 329.5 1747.6C294.6 1714.5 252.9 1666.1 227.7 1629.5C225.1 1625.6 219.5 1617.5 215.3 1611.5C208.2 1601.1 202.8 1592.7 194.3 1578.5C192.3 1575.2 189.3 1570.2 187.6 1567.5C183.0 1559.8 174.1 1543.4 169.7 1534.5C167.6 1530.1 164.9 1524.9 163.8 1523.0C162.7 1521.0 160.5 1516.5 158.8 1513.0C157.2 1509.4 153.6 1502.0 150.9 1496.5C148.2 1491.0 144.8 1483.1 143.4 1479.0C141.9 1474.8 139.7 1469.7 138.4 1467.5C137.1 1465.3 134.3 1457.9 132.0 1451.2C129.8 1444.4 126.8 1436.7 125.5 1434.0C124.1 1431.3 121.6 1424.2 120.0 1418.3C118.4 1412.3 115.5 1403.4 113.6 1398.5C111.7 1393.5 109.2 1384.9 108.0 1379.4C106.9 1373.9 104.3 1364.4 102.4 1358.4C100.5 1352.4 97.6 1340.0 96.0 1331.0C94.4 1321.9 91.8 1308.6 90.1 1301.5C86.9 1287.2 85.3 1277.9 84.5 1268.0C84.2 1264.4 82.5 1246.8 80.7 1229.0C77.7 1198.2 77.5 1194.2 77.6 1155.0C77.6 1115.9 77.8 1111.6 80.7 1081.0C82.5 1063.1 84.4 1043.5 85.0 1037.5C85.6 1031.4 87.8 1018.8 89.9 1009.5C92.0 1000.1 94.8 986.4 96.0 979.0C97.2 971.5 99.8 960.1 101.9 953.5C104.0 946.9 106.7 936.7 107.9 931.0C109.2 925.2 111.9 915.9 114.0 910.3C116.1 904.8 118.8 896.5 120.0 891.8C121.1 887.2 123.8 879.6 125.9 875.0C128.0 870.3 130.7 863.1 132.0 859.0C133.2 854.8 135.9 848.1 137.9 844.0C140.0 839.8 142.2 834.7 142.9 832.5C144.0 828.9 147.5 821.0 158.8 797.0C160.5 793.4 162.7 788.9 163.8 787.0C165.0 785.0 167.4 780.3 169.2 776.5C174.0 766.5 180.4 754.8 186.6 744.9C189.5 740.2 192.0 736.0 192.0 735.6C192.0 734.4 212.5 702.3 222.7 687.5C230.1 676.7 246.3 655.2 259.9 638.0C277.7 615.4 309.7 581.2 316.0 578.0C323.6 574.1 337.9 574.3 342.7 578.4C346.7 581.9 345.2 584.8 332.6 597.9C315.0 616.1 297.0 638.0 273.0 670.3C265.1 680.9 247.2 707.7 242.2 716.3C240.7 719.0 237.7 723.9 235.5 727.3C229.7 736.4 221.7 751.0 207.6 778.5C201.8 789.8 193.0 808.8 191.1 814.2C189.9 817.3 187.5 823.0 185.6 826.7C183.7 830.4 181.2 836.8 180.0 841.0C178.8 845.1 176.0 852.3 173.9 857.0C171.7 861.7 169.1 869.2 168.0 873.5C166.9 877.9 164.2 886.5 162.1 892.6C159.9 898.7 157.1 908.8 156.0 915.1C154.8 921.3 152.1 932.0 149.9 938.7C147.7 945.6 144.8 957.7 143.4 966.2C142.0 974.6 139.7 986.3 138.4 992.3C134.7 1008.2 133.2 1020.2 130.9 1053.0C127.1 1107.8 127.2 1131.6 131.4 1196.0C133.2 1223.3 134.1 1229.9 138.4 1250.0C140.3 1258.5 142.3 1269.1 142.9 1273.5C144.8 1286.7 147.0 1297.0 150.0 1306.5C151.6 1311.4 154.2 1321.4 155.8 1328.6C157.5 1335.8 160.2 1345.3 161.9 1349.6C163.7 1353.9 166.4 1362.3 168.0 1368.2C169.6 1374.1 172.7 1382.8 174.8 1387.7C177.0 1392.5 179.5 1399.1 180.4 1402.4C181.4 1405.7 183.8 1411.7 185.9 1415.9C188.0 1420.1 190.5 1425.9 191.4 1429.0C192.4 1432.0 195.3 1438.5 198.0 1443.5C200.6 1448.4 203.2 1454.0 203.8 1456.0C204.5 1457.9 206.9 1462.9 209.3 1467.1C211.6 1471.2 214.6 1477.0 215.9 1480.0C217.2 1483.0 219.7 1487.8 221.6 1490.7C223.4 1493.6 226.3 1498.7 228.0 1502.1C229.7 1505.4 232.8 1510.7 234.9 1513.8C237.0 1516.9 239.5 1521.0 240.5 1523.0C243.3 1528.5 264.0 1559.5 275.4 1575.1C313.2 1627.1 362.4 1678.8 409.9 1716.7C417.9 1723.1 426.5 1729.9 429.0 1731.9C441.9 1742.4 479.2 1768.0 494.0 1776.5C497.0 1778.3 503.1 1781.9 507.7 1784.6C531.1 1798.5 577.1 1821.8 587.5 1825.0C589.7 1825.7 594.8 1827.9 599.0 1830.0C603.1 1832.0 610.5 1834.9 615.4 1836.4C620.4 1837.9 627.0 1840.5 630.1 1842.1C633.3 1843.6 640.9 1846.3 646.9 1848.0C653.0 1849.6 661.9 1852.5 666.7 1854.4C671.5 1856.2 680.2 1858.7 686.0 1859.9C691.8 1861.0 701.7 1863.6 708.0 1865.5C714.3 1867.5 725.1 1870.0 732.0 1871.1C738.8 1872.2 752.3 1874.6 762.0 1876.5C787.1 1881.4 797.6 1882.7 827.2 1884.6C892.8 1888.6 975.6 1885.2 1010.5 1876.9C1015.4 1875.8 1026.7 1873.8 1035.5 1872.4C1044.3 1871.1 1057.0 1868.5 1063.7 1866.5C1070.5 1864.5 1081.8 1861.6 1088.9 1860.0C1095.9 1858.4 1105.3 1855.7 1109.6 1854.0C1113.9 1852.2 1122.4 1849.5 1128.3 1847.9C1134.3 1846.2 1142.4 1843.4 1146.4 1841.6C1150.3 1839.8 1156.9 1837.3 1161.0 1836.0C1165.0 1834.8 1171.3 1832.3 1174.9 1830.5C1178.5 1828.7 1184.8 1826.0 1189.0 1824.5C1193.1 1823.0 1199.6 1820.1 1203.5 1818.0C1207.3 1815.9 1213.2 1813.2 1216.5 1812.0C1219.8 1810.8 1225.0 1808.3 1228.0 1806.4C1231.1 1804.6 1236.6 1801.7 1240.3 1800.0C1244.0 1798.4 1248.9 1795.7 1251.2 1794.1C1253.6 1792.5 1258.3 1789.8 1261.8 1788.0C1265.3 1786.2 1270.7 1783.1 1273.8 1781.0C1276.9 1778.9 1281.0 1776.4 1283.0 1775.4C1295.0 1769.3 1332.9 1742.7 1357.4 1723.0C1443.0 1654.6 1512.5 1570.7 1560.0 1478.5C1563.1 1472.4 1566.8 1465.2 1568.2 1462.5C1573.3 1452.7 1582.7 1432.4 1584.0 1428.5C1584.7 1426.3 1587.2 1420.4 1589.5 1415.5C1591.8 1410.5 1594.8 1403.1 1596.0 1399.0C1597.3 1394.9 1599.8 1388.3 1601.6 1384.4C1603.4 1380.4 1606.2 1372.3 1607.9 1366.3C1609.5 1360.4 1612.2 1352.0 1613.9 1347.7C1615.6 1343.4 1618.1 1334.9 1619.5 1328.8C1620.8 1322.7 1623.8 1311.3 1626.0 1303.6C1628.2 1295.8 1631.1 1282.3 1632.5 1273.5C1633.8 1264.7 1636.0 1252.5 1637.3 1246.5C1641.4 1228.4 1642.8 1216.1 1644.9 1179.4C1647.1 1141.4 1647.5 1107.5 1645.9 1079.5C1642.8 1022.5 1642.3 1017.6 1637.0 993.7C1635.4 986.4 1633.4 975.6 1632.5 969.7C1630.5 955.7 1629.5 951.7 1625.9 941.2C1624.3 936.4 1621.6 925.8 1619.9 917.7C1618.3 909.6 1615.5 899.3 1613.9 894.7C1612.2 890.2 1609.5 881.7 1608.0 876.0C1606.4 870.2 1603.6 862.1 1601.7 858.0C1599.8 853.8 1597.3 847.1 1596.0 843.0C1594.8 838.9 1592.3 832.6 1590.5 829.0C1588.7 825.4 1586.0 819.1 1584.5 815.0C1583.0 810.8 1580.1 804.3 1578.0 800.4C1575.9 796.5 1573.2 790.7 1572.0 787.4C1570.8 784.1 1568.3 779.0 1566.5 776.0C1564.6 772.9 1561.5 767.0 1559.6 762.7C1557.7 758.5 1554.8 753.1 1553.2 750.7C1551.6 748.4 1548.9 743.8 1547.3 740.5C1545.6 737.2 1542.5 731.7 1540.4 728.3C1538.2 724.9 1535.2 720.0 1533.7 717.3C1529.8 710.6 1509.8 680.4 1505.0 674.0C1503.5 672.0 1498.8 665.7 1494.4 660.0C1475.9 635.3 1459.9 616.1 1444.3 599.8C1432.4 587.5 1431.0 585.6 1431.0 582.5C1431.0 577.3 1434.2 575.6 1443.8 575.5C1458.5 575.4 1460.5 576.6 1478.9 596.2C1497.5 616.1 1512.9 634.2 1525.5 651.0C1551.5 685.6 1553.1 687.9 1565.2 706.6C1582.8 733.6 1592.9 751.0 1606.9 778.5C1610.0 784.5 1613.7 791.5 1615.2 794.0C1616.6 796.4 1619.0 801.6 1620.4 805.5C1621.9 809.3 1624.4 814.9 1626.1 817.8C1627.7 820.7 1630.4 827.0 1632.1 831.8C1633.8 836.6 1636.4 842.7 1638.0 845.5C1639.5 848.2 1642.0 854.3 1643.4 859.0C1644.9 863.6 1647.8 871.6 1650.0 876.6C1652.1 881.6 1654.8 889.4 1655.9 894.1C1657.1 898.7 1659.8 907.2 1662.0 913.0C1664.2 918.7 1667.1 928.6 1668.4 935.0C1669.8 941.3 1672.5 951.4 1674.3 957.5C1676.2 963.6 1678.6 973.5 1679.5 979.5C1681.1 989.5 1682.4 996.1 1688.0 1022.5C1689.1 1027.4 1690.8 1041.8 1691.9 1054.5C1693.0 1067.1 1694.7 1085.3 1695.5 1095.0C1699.2 1136.2 1698.9 1175.8 1694.5 1227.2C1690.8 1271.1 1690.1 1277.5 1687.9 1287.5C1682.5 1313.0 1681.1 1320.4 1679.5 1330.4C1678.6 1336.4 1675.9 1347.8 1673.5 1355.9C1671.1 1363.9 1668.4 1374.3 1667.4 1379.0C1666.5 1383.6 1664.0 1392.0 1661.9 1397.5C1659.8 1403.0 1657.1 1411.3 1655.9 1416.0C1654.8 1420.6 1652.2 1428.1 1650.3 1432.5C1648.3 1436.9 1645.4 1444.7 1643.7 1450.0C1642.1 1455.2 1639.4 1462.2 1637.7 1465.5C1636.0 1468.8 1633.6 1474.6 1632.3 1478.4C1631.0 1482.1 1628.2 1488.4 1626.1 1492.4C1624.0 1496.3 1621.2 1502.2 1620.0 1505.5C1618.8 1508.8 1616.1 1514.4 1613.9 1518.1C1611.8 1521.7 1609.1 1527.1 1607.9 1530.1C1606.8 1533.0 1604.0 1538.3 1601.8 1541.8C1599.6 1545.3 1597.0 1550.0 1596.0 1552.3C1595.0 1554.6 1592.2 1559.7 1589.6 1563.6C1587.1 1567.6 1584.6 1571.9 1584.0 1573.2C1582.5 1577.3 1559.9 1612.0 1547.4 1629.5C1543.9 1634.4 1539.1 1641.2 1536.8 1644.5C1532.8 1650.2 1513.7 1674.1 1502.1 1688.0C1466.2 1730.8 1407.9 1784.7 1361.9 1817.5C1355.7 1821.9 1348.8 1826.9 1346.5 1828.6C1344.1 1830.3 1336.4 1835.4 1329.3 1840.0C1322.3 1844.5 1312.7 1850.7 1308.1 1853.6C1303.6 1856.6 1298.7 1859.5 1297.4 1860.0C1296.0 1860.5 1291.7 1863.0 1287.8 1865.5C1283.9 1868.1 1278.7 1871.1 1276.1 1872.2C1273.6 1873.3 1268.6 1876.0 1265.1 1878.2C1261.6 1880.3 1256.5 1883.0 1253.7 1884.1C1250.9 1885.2 1245.7 1887.8 1242.0 1890.0C1238.4 1892.1 1232.8 1894.8 1229.5 1895.9C1226.3 1897.0 1220.8 1899.5 1217.4 1901.4C1214.0 1903.4 1207.2 1906.3 1202.3 1908.1C1197.4 1909.8 1190.5 1912.7 1187.0 1914.4C1183.4 1916.2 1176.5 1918.9 1171.6 1920.4C1166.8 1921.9 1159.3 1924.6 1155.1 1926.4C1150.9 1928.3 1143.8 1930.7 1139.3 1931.9C1134.8 1933.0 1126.2 1935.7 1120.2 1937.9C1114.2 1940.0 1104.6 1942.8 1098.9 1943.9C1093.1 1945.1 1082.4 1947.9 1074.9 1950.0C1067.2 1952.3 1054.3 1955.0 1044.9 1956.4C1035.9 1957.8 1023.7 1960.0 1018.0 1961.4C1001.5 1965.3 988.9 1966.8 953.2 1968.9C911.0 1971.5 859.6 1971.5 819.5 1968.9ZM937.5 1747.9C930.1 1747.1 904.9 1742.0 890.4 1738.4C887.1 1737.5 882.3 1735.7 879.9 1734.3C877.5 1732.9 871.9 1730.3 867.5 1728.5C840.2 1717.4 808.9 1686.3 804.1 1665.5C800.7 1650.9 801.0 1633.5 804.9 1621.0C810.4 1603.2 836.5 1580.7 861.5 1572.3C865.3 1571.0 872.5 1568.1 877.5 1566.0C882.4 1563.8 890.1 1561.1 894.5 1559.9C904.5 1557.2 921.1 1548.8 924.5 1544.7C926.7 1542.1 927.1 1540.9 926.6 1537.7C925.4 1528.0 917.2 1525.0 888.0 1523.5C854.6 1521.7 802.7 1514.2 791.8 1509.7C776.3 1503.2 748.4 1479.8 745.9 1471.2C744.4 1466.2 745.5 1463.0 749.5 1460.3C751.9 1458.8 753.2 1458.7 763.8 1459.8C808.6 1464.4 973.9 1464.2 1007.7 1459.4C1022.9 1457.3 1049.9 1452.0 1053.9 1450.3C1059.0 1448.2 1060.0 1446.2 1057.4 1443.6C1053.8 1439.9 1050.0 1439.7 961.5 1438.9C873.6 1438.1 848.9 1437.2 835.1 1434.4C797.5 1426.6 796.3 1406.2 832.4 1388.5C843.2 1383.2 847.4 1381.7 856.5 1379.9C862.5 1378.7 872.0 1376.7 877.5 1375.3C883.0 1373.9 894.7 1371.3 903.5 1369.5C920.2 1366.0 923.6 1364.8 934.9 1357.5C944.0 1351.7 947.1 1348.1 952.6 1337.3C958.3 1326.0 959.8 1315.8 956.1 1312.1C952.8 1308.8 948.4 1309.4 941.0 1314.0C934.1 1318.2 916.9 1324.2 906.2 1326.1C894.4 1328.1 874.4 1326.7 860.0 1322.7C844.4 1318.4 841.6 1317.2 833.2 1311.3C816.1 1299.4 816.6 1301.9 820.0 1243.0C823.2 1185.8 823.6 1054.6 820.5 1030.4C818.4 1013.2 815.4 998.8 813.1 994.3C808.8 985.9 796.3 977.1 785.0 974.5C781.3 973.7 764.4 971.9 747.4 970.5C696.6 966.4 694.3 966.1 673.0 962.0C653.5 958.2 651.8 957.7 640.1 952.0C622.1 943.1 615.7 936.7 607.7 919.4C600.9 904.8 600.8 904.1 600.0 837.5C599.1 769.4 599.4 772.5 590.6 754.0C580.0 731.6 561.5 712.5 531.4 693.2C523.9 688.4 518.1 685.4 513.0 683.9C508.8 682.7 502.3 680.1 498.5 678.2C494.6 676.2 488.4 673.6 484.6 672.3C480.8 671.0 475.6 668.8 473.1 667.3C470.5 665.9 465.1 662.8 461.0 660.5C444.4 651.4 427.1 634.6 422.2 623.0C420.2 618.3 419.4 604.5 420.9 599.3C422.5 593.3 429.3 583.5 437.4 575.5C445.1 568.0 463.8 555.3 472.8 551.5C475.9 550.2 481.8 547.3 486.0 545.1C490.1 543.0 496.2 540.4 499.5 539.5C502.8 538.5 509.3 536.1 514.0 534.0C518.6 531.9 526.1 529.4 530.5 528.5C534.9 527.5 544.3 524.8 551.5 522.4C558.6 520.0 569.9 517.1 576.5 516.0C583.1 514.8 595.4 512.1 604.0 510.0C621.7 505.6 622.4 505.5 642.2 503.4C650.3 502.6 665.0 500.4 674.7 498.5C695.2 494.6 705.0 493.4 728.0 491.9C737.0 491.3 756.2 490.0 770.5 488.9C835.2 484.2 910.6 483.1 955.0 486.3C966.8 487.2 980.5 488.2 985.5 488.5C990.4 488.8 1003.0 489.7 1013.5 490.5C1023.9 491.2 1039.8 492.4 1048.9 493.0C1064.1 494.0 1069.8 494.7 1090.0 498.0C1099.1 499.5 1103.8 498.8 1108.1 495.2C1112.2 491.8 1113.4 488.6 1116.5 473.8C1117.9 467.1 1120.4 458.0 1122.1 453.5C1127.7 438.3 1131.0 418.1 1132.0 393.0C1132.9 370.5 1133.4 366.0 1138.4 339.5C1141.7 321.8 1142.3 319.5 1146.4 310.1C1148.2 305.9 1150.7 299.3 1152.0 295.5C1157.9 277.5 1182.4 241.1 1199.6 224.9C1207.6 217.3 1223.2 206.7 1231.0 203.5C1234.5 202.0 1239.8 199.5 1242.6 197.8C1245.7 196.1 1254.6 193.1 1264.6 190.5C1273.9 188.1 1283.3 185.4 1285.7 184.6C1289.9 183.1 1297.7 181.5 1316.5 178.4C1322.0 177.4 1331.2 175.4 1337.0 173.7C1342.7 172.1 1352.5 169.7 1358.7 168.4C1367.5 166.6 1373.2 164.6 1384.3 159.4C1402.4 151.0 1410.4 144.6 1418.5 132.3C1426.0 120.9 1426.7 118.9 1428.0 107.2C1429.7 92.1 1429.9 91.2 1431.9 88.8C1433.4 86.9 1434.1 86.7 1436.1 87.6C1440.2 89.5 1448.8 103.0 1452.0 112.7C1453.7 117.5 1456.5 125.1 1458.4 129.5C1460.4 134.1 1463.1 143.8 1464.9 152.5C1466.7 160.7 1469.2 172.6 1470.6 179.0C1473.6 192.7 1475.0 228.8 1473.1 244.4C1470.9 261.8 1462.3 293.3 1456.4 305.6C1453.4 311.7 1451.0 317.1 1451.0 317.4C1451.0 319.0 1435.9 341.3 1429.3 349.5C1410.7 372.5 1370.7 400.5 1345.8 408.1C1341.8 409.3 1334.2 412.0 1329.0 414.0C1323.3 416.3 1315.4 418.4 1309.5 419.4C1304.0 420.3 1292.5 422.1 1284.0 423.5C1259.1 427.5 1221.5 429.4 1193.9 428.0C1173.5 426.9 1170.9 427.0 1167.2 428.5C1158.2 432.1 1155.4 438.0 1152.0 461.0C1150.8 468.5 1148.8 478.7 1147.4 483.5C1144.4 494.4 1144.4 497.5 1147.0 501.8C1150.5 507.5 1162.1 511.6 1187.5 516.0C1194.1 517.1 1204.6 519.8 1211.0 521.9C1217.3 524.1 1227.1 527.0 1232.7 528.3C1238.3 529.7 1246.4 532.4 1250.7 534.3C1255.0 536.2 1261.2 538.6 1264.5 539.5C1273.4 542.0 1298.1 554.4 1309.5 562.1C1327.1 574.0 1339.9 588.4 1346.2 603.2C1351.3 615.3 1351.2 618.8 1343.4 690.5C1342.5 698.2 1340.5 711.0 1338.8 719.0C1333.8 743.2 1333.1 748.1 1331.0 776.8C1328.3 812.6 1325.7 835.0 1321.5 858.4C1318.1 877.1 1317.9 877.6 1311.1 891.4C1306.2 901.3 1302.3 907.6 1298.0 912.7C1291.5 920.2 1277.7 931.1 1268.7 935.6C1265.8 937.0 1260.5 939.9 1257.0 942.0C1251.0 945.6 1236.1 951.2 1220.0 956.0C1216.4 957.1 1207.8 958.7 1201.0 959.5C1194.1 960.4 1177.4 962.6 1164.0 964.5C1136.2 968.3 1112.9 970.4 1079.5 971.9C1020.6 974.7 1000.3 977.7 987.0 985.8C978.1 991.2 964.6 1009.4 961.6 1020.1C959.4 1027.8 957.0 1046.2 956.3 1061.3C955.5 1077.3 957.7 1143.2 959.1 1147.7C961.4 1155.1 968.1 1155.4 973.5 1148.4C981.0 1138.5 1007.0 1121.3 1023.2 1115.4C1026.9 1114.1 1031.8 1112.0 1034.1 1110.9C1040.4 1107.7 1045.4 1106.1 1057.5 1103.5C1063.5 1102.2 1073.4 1099.7 1079.4 1098.0C1098.9 1092.5 1150.7 1086.7 1180.0 1086.7C1199.6 1086.7 1223.4 1089.4 1239.0 1093.4C1248.3 1095.8 1269.8 1106.6 1279.3 1113.7C1297.1 1127.0 1314.7 1150.9 1320.7 1170.0C1322.4 1175.2 1324.7 1181.9 1325.9 1184.9C1331.4 1198.6 1333.7 1222.5 1332.0 1247.0C1330.8 1264.0 1329.6 1269.7 1324.5 1281.8C1322.5 1286.4 1321.0 1290.7 1321.0 1291.4C1321.0 1295.3 1306.8 1319.5 1296.5 1333.4C1286.3 1347.0 1276.8 1357.2 1243.3 1390.5C1229.0 1404.8 1214.5 1419.9 1211.2 1424.1C1195.1 1444.4 1180.1 1468.0 1175.5 1480.4C1174.1 1484.0 1171.5 1489.8 1169.8 1493.2C1168.1 1496.7 1165.4 1504.4 1163.9 1510.5C1162.4 1516.5 1159.6 1526.2 1157.6 1532.0C1155.6 1537.8 1152.9 1549.1 1151.5 1557.5C1150.1 1565.7 1147.6 1577.4 1146.0 1583.5C1144.4 1589.5 1142.0 1600.5 1140.6 1608.0C1139.3 1615.4 1137.3 1623.7 1136.2 1626.5C1135.1 1629.2 1132.2 1636.4 1129.7 1642.5C1124.6 1655.2 1114.0 1673.2 1105.1 1684.2C1097.1 1694.0 1081.1 1709.1 1073.6 1713.8C1070.4 1715.8 1065.4 1719.0 1062.6 1720.8C1050.0 1729.1 1029.0 1738.0 1015.0 1741.1C1007.5 1742.7 997.4 1745.0 992.5 1746.1C982.1 1748.4 951.1 1749.4 937.5 1747.9ZM586.9 1332.9C573.4 1331.8 565.6 1329.7 553.2 1324.1C547.3 1321.5 541.7 1319.0 540.8 1318.7C535.1 1316.7 514.5 1301.4 505.4 1292.5C491.5 1278.8 483.4 1266.8 476.6 1249.7C469.6 1232.3 468.7 1227.6 468.8 1209.5C468.8 1192.5 470.3 1183.1 474.7 1172.0C476.3 1167.8 478.7 1161.5 479.9 1157.8C482.4 1150.2 492.8 1133.3 500.3 1124.7C512.1 1111.2 532.6 1098.6 550.5 1094.0C560.9 1091.3 585.9 1089.6 604.0 1090.3C673.6 1093.3 679.9 1093.9 702.5 1100.5C720.0 1105.6 722.3 1106.6 732.9 1114.2C741.6 1120.4 752.0 1134.0 754.5 1142.3C758.4 1155.7 759.0 1187.6 755.5 1209.3C752.2 1230.5 736.5 1257.5 715.0 1279.0C705.2 1288.8 685.8 1304.1 678.2 1307.9C675.9 1309.0 671.2 1311.8 667.9 1313.9C664.6 1316.1 659.5 1318.6 656.6 1319.5C653.8 1320.5 647.4 1322.9 642.4 1325.1C629.5 1330.5 622.8 1331.9 601.5 1333.4C598.7 1333.6 592.2 1333.3 586.9 1332.9ZM967.5 662.6C979.0 661.7 997.0 660.6 1007.5 660.0C1026.7 658.8 1052.8 655.7 1058.7 653.8C1068.7 650.7 1074.1 640.1 1080.0 612.2C1081.7 604.1 1084.5 593.9 1086.1 589.5C1087.7 585.1 1090.3 575.2 1091.9 567.5C1093.5 559.8 1096.0 550.4 1097.4 546.7C1102.0 534.5 1099.8 528.5 1089.7 525.5C1079.9 522.6 1055.4 518.0 1044.0 517.0C920.4 505.8 861.0 504.8 772.5 512.5C757.1 513.8 738.2 515.4 730.5 515.9C715.3 517.1 697.4 519.7 682.8 523.0C677.7 524.1 666.4 526.1 657.8 527.5C647.8 529.0 637.4 531.4 629.7 533.9C623.0 536.1 612.9 538.9 607.4 540.3C601.9 541.6 594.1 544.4 590.1 546.4C586.2 548.4 580.4 550.9 577.4 552.1C561.8 557.9 545.1 573.9 543.4 584.7C541.4 596.9 561.7 616.5 584.5 624.3C588.3 625.7 595.1 628.3 599.6 630.3C604.0 632.2 611.5 634.5 616.1 635.4C620.7 636.3 629.5 638.6 635.6 640.5C648.6 644.5 656.9 646.3 670.0 648.0C675.2 648.6 683.7 650.0 689.0 651.1C705.8 654.5 727.1 657.7 740.5 658.9C758.9 660.4 819.2 663.9 833.5 664.3C863.7 665.1 947.5 664.0 967.5 662.6ZM1147.6 635.9C1152.4 634.8 1161.5 631.7 1167.9 629.1C1174.2 626.4 1181.5 623.5 1184.0 622.6C1191.4 619.9 1206.1 610.2 1211.2 604.7C1217.6 597.8 1221.4 590.0 1220.7 585.5C1218.7 573.3 1204.8 560.1 1185.0 551.4C1179.8 549.1 1173.0 546.1 1170.0 544.8C1152.1 536.8 1141.1 537.6 1138.0 547.4C1136.3 552.8 1130.1 590.9 1128.5 606.3C1126.1 629.7 1126.5 633.9 1132.0 636.7C1135.4 638.4 1137.5 638.3 1147.6 635.9Z";
+const LOGO_W = 1776, LOGO_H = 2052;
+
+const canvas = document.getElementById("stage");
+const status = document.getElementById("status");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let renderer;
+try {
+	renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
+} catch (e) {
+	document.body.insertAdjacentHTML("beforeend", '<div class="fallback"><p>This device can\'t start WebGL, so the 3D logo can\'t be drawn here. Try a recent desktop browser.</p></div>');
+	throw e;
+}
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+renderer.setPixelRatio(DPR);
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+camera.position.set(0, 0.25, 10.5);
+
+/* ---------- Studio lighting environment: softboxes on a dark cyclorama ---------- */
+function studioEnvironment() {
+	const env = new THREE.Scene();
+	const room = new THREE.Mesh(
+		new THREE.SphereGeometry(20, 64, 32),
+		new THREE.ShaderMaterial({
+			side: THREE.BackSide,
+			uniforms: {},
+			vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+			fragmentShader: "varying vec3 vP; void main(){ float h = vP.y*0.5+0.5; vec3 c = mix(vec3(0.010,0.012,0.022), vec3(0.06,0.07,0.11), smoothstep(0.2,1.0,h)); gl_FragColor = vec4(c,1.0); }"
+		})
+	);
+	env.add(room);
+	const box = (w, h, color, intensity, pos, look) => {
+		const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide }));
+		m.position.copy(pos);
+		m.lookAt(look || new THREE.Vector3());
+		env.add(m);
+	};
+	box(12, 4, 0xffffff, 6, new THREE.Vector3(0, 9, 2));              // key: overhead softbox
+	box(2.2, 14, 0xb9c6ff, 7, new THREE.Vector3(-9, 1, 3));           // cool strip, left
+	box(2.2, 14, 0xffd2b0, 5, new THREE.Vector3(9, 1, 1));            // warm strip, right
+	box(14, 1.4, 0x8ea2ff, 4, new THREE.Vector3(0, -2, -10));         // blue rim, behind
+	box(6, 6, 0xffffff, 3.5, new THREE.Vector3(4, 3, 9));
+	box(3, 8, 0xdfe6ff, 4, new THREE.Vector3(-5, -1, 8));             // fill, front right
+	box(1, 6, 0xffffff, 9, new THREE.Vector3(-5, 4, -6));             // hot kicker for a sharp glint
+	const pmrem = new THREE.PMREMGenerator(renderer);
+	const rt = pmrem.fromScene(env, 0.02);
+	pmrem.dispose();
+	return rt.texture;
+}
+scene.environment = studioEnvironment();
+scene.environmentIntensity = 1.0;
+
+/* ---------- Backdrop: what you see through the glass ---------- */
+function backdropTexture() {
+	const c = document.createElement("canvas");
+	c.width = 2048; c.height = 1280;
+	const g = c.getContext("2d");
+	const bg = g.createLinearGradient(0, 0, 0, c.height);
+	bg.addColorStop(0, "#0b0f1f");
+	bg.addColorStop(0.55, "#0c1128");
+	bg.addColorStop(1, "#06070d");
+	g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+	const glow = (x, y, r, col) => {
+		const rg = g.createRadialGradient(x, y, 0, x, y, r);
+		rg.addColorStop(0, col); rg.addColorStop(1, "rgba(0,0,0,0)");
+		g.fillStyle = rg; g.fillRect(0, 0, c.width, c.height);
+	};
+	glow(900, 640, 760, "rgba(52, 72, 235, 0.42)");
+	glow(1380, 900, 520, "rgba(255, 118, 72, 0.30)");
+	glow(1180, 300, 380, "rgba(170, 120, 255, 0.30)");
+	// faint graph-paper grid, the brand's ground
+	g.strokeStyle = "rgba(142, 162, 255, 0.045)"; g.lineWidth = 1.5;
+	for (let x = 0; x <= c.width; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, c.height); g.stroke(); }
+	for (let y = 0; y <= c.height; y += 48) { g.beginPath(); g.moveTo(0, y); g.lineTo(c.width, y); g.stroke(); }
+	// slim light strips; the glass bends and splits them
+	const strip = (x, w, a) => {
+		const lg = g.createLinearGradient(0, 0, 0, c.height);
+		lg.addColorStop(0, "rgba(220,228,255,0)"); lg.addColorStop(0.5, "rgba(230,236,255," + a + ")"); lg.addColorStop(1, "rgba(220,228,255,0)");
+		g.fillStyle = lg; g.fillRect(x, 0, w, c.height);
+	};
+	strip(820, 3, 0.7); strip(930, 2, 0.45); strip(1070, 5, 0.8); strip(1200, 2, 0.5);
+	g.fillStyle = "rgba(255, 196, 150, 0.45)"; g.fillRect(0, 780, c.width, 2);
+	const t = new THREE.CanvasTexture(c);
+	t.colorSpace = THREE.SRGBColorSpace;
+	t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+	return t;
+}
+const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(36, 22.5), new THREE.MeshBasicMaterial({ map: backdropTexture(), color: 0xb0b0b0, toneMapped: false }));
+backdrop.position.z = -7;
+scene.add(backdrop);
+scene.background = new THREE.Color(0x05060b);
+
+/* Soft pool of light under the logo */
+function poolTexture() {
+	const c = document.createElement("canvas"); c.width = c.height = 512;
+	const g = c.getContext("2d");
+	const rg = g.createRadialGradient(256, 256, 0, 256, 256, 256);
+	rg.addColorStop(0, "rgba(142,162,255,0.28)"); rg.addColorStop(0.5, "rgba(90,110,255,0.08)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+	g.fillStyle = rg; g.fillRect(0, 0, 512, 512);
+	const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const pool = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+pool.rotation.x = -Math.PI / 2;
+pool.position.y = -2.55;
+scene.add(pool);
+
+/* ---------- The glass logo ---------- */
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + LOGO_W + " " + LOGO_H + '"><path fill="#000" fill-rule="evenodd" d="' + LOGO_PATH + '"/></svg>';
+const data = new SVGLoader().parse(svg);
+const shapes = [];
+data.paths.forEach((p) => SVGLoader.createShapes(p).forEach((s) => shapes.push(s)));
+
+const SCALE = 4.4 / LOGO_H;              // logo stands 4.4 units tall
+const DEPTH = 0.5 / SCALE;              // 0.42 units deep
+const BEVEL = 0.075 / SCALE;
+let geometry = new THREE.ExtrudeGeometry(shapes, {
+	depth: DEPTH,
+	curveSegments: 8,
+	bevelEnabled: true,
+	bevelThickness: BEVEL * 1.25,
+	bevelSize: BEVEL,
+	bevelOffset: -BEVEL,
+	bevelSegments: 10
+});
+geometry.deleteAttribute("normal");
+geometry = toCreasedNormals(geometry, THREE.MathUtils.degToRad(32));
+geometry.computeBoundingBox();
+const bb = geometry.boundingBox;
+geometry.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2);
+geometry.scale(SCALE, -SCALE, SCALE);     // SVG y runs down
+// flipping y reverses the winding; restore front faces
+const idx = geometry.index;
+if (idx) { for (let i = 0; i < idx.count; i += 3) { const a = idx.getX(i + 1); idx.setX(i + 1, idx.getX(i + 2)); idx.setX(i + 2, a); } }
+else {
+	const pos = geometry.attributes.position, nor = geometry.attributes.normal;
+	for (let i = 0; i < pos.count; i += 3) {
+		for (const attr of [pos, nor]) {
+			const ax = attr.getX(i + 1), ay = attr.getY(i + 1), az = attr.getZ(i + 1);
+			attr.setXYZ(i + 1, attr.getX(i + 2), attr.getY(i + 2), attr.getZ(i + 2));
+			attr.setXYZ(i + 2, ax, ay, az);
+		}
+	}
+}
+geometry.computeBoundingSphere();
+
+const glass = new THREE.MeshPhysicalMaterial({
+	color: 0xffffff,
+	metalness: 0,
+	roughness: 0.02,
+	transmission: 1,
+	thickness: 0.9,
+	ior: 1.52,
+	dispersion: 4.5,
+	clearcoat: 1,
+	clearcoatRoughness: 0.02,
+	specularIntensity: 1,
+	envMapIntensity: 1.25,
+	attenuationColor: new THREE.Color(0xf2f5ff),
+	attenuationDistance: 2.5,
+	side: THREE.FrontSide
+});
+const logo = new THREE.Mesh(geometry, glass);
+const rig = new THREE.Group();
+logo.rotation.x = -0.12;
+rig.add(logo);
+scene.add(rig);
+
+/* Back faces rendered first give the glass a second, inner surface: richer refraction */
+const inner = new THREE.Mesh(geometry, glass.clone());
+inner.material.side = THREE.BackSide;
+inner.material.envMapIntensity = 0.6;
+inner.renderOrder = -1;
+inner.rotation.x = -0.12;
+rig.add(inner);
+
+/* ---------- Presets ---------- */
+const PRESETS = {
+	crystal: { color: 0xffffff, attenuationColor: 0xe8edff, attenuationDistance: 1.6, roughness: 0.015, thickness: 1.6, dispersion: 6, ior: 1.6 },
+	ink:     { color: 0xffffff, attenuationColor: 0x3d55ff, attenuationDistance: 0.55, roughness: 0.02, thickness: 1.2, dispersion: 3.0, ior: 1.55 },
+	frosted: { color: 0xffffff, attenuationColor: 0xe9ecff, attenuationDistance: 3.0, roughness: 0.32, thickness: 1.0, dispersion: 1.5, ior: 1.5 },
+	amber:   { color: 0xffffff, attenuationColor: 0xff9a3c, attenuationDistance: 0.6, roughness: 0.03, thickness: 1.1, dispersion: 2.5, ior: 1.54 },
+	smoke:   { color: 0xffffff, attenuationColor: 0x2a2f3d, attenuationDistance: 0.45, roughness: 0.04, thickness: 1.2, dispersion: 2.0, ior: 1.5 }
+};
+const sliders = {
+	dispersion: { input: document.getElementById("s-dispersion"), out: document.getElementById("o-dispersion"), fmt: (v) => v.toFixed(1) },
+	thickness:  { input: document.getElementById("s-thickness"),  out: document.getElementById("o-thickness"),  fmt: (v) => v.toFixed(2) },
+	roughness:  { input: document.getElementById("s-roughness"),  out: document.getElementById("o-roughness"),  fmt: (v) => v.toFixed(2) }
+};
+function setMat(key, value) {
+	[glass, inner.material].forEach((m) => {
+		if (key === "attenuationColor" || key === "color") m[key].set(value); else m[key] = value;
+	});
+}
+function applyPreset(name) {
+	const p = PRESETS[name];
+	Object.keys(p).forEach((k) => setMat(k, p[k]));
+	Object.keys(sliders).forEach((k) => { sliders[k].input.value = p[k]; sliders[k].out.textContent = sliders[k].fmt(p[k]); });
+	document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.preset === name ? "true" : "false"));
+	needsRender = true;
+}
+Object.keys(sliders).forEach((k) => {
+	sliders[k].input.addEventListener("input", () => {
+		const v = parseFloat(sliders[k].input.value);
+		setMat(k, v);
+		sliders[k].out.textContent = sliders[k].fmt(v);
+		needsRender = true;
+	});
+});
+document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => applyPreset(b.dataset.preset)));
+
+/* ---------- Controls ---------- */
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.enablePan = false;
+controls.minDistance = 5.5;
+controls.maxDistance = 16;
+controls.minPolarAngle = Math.PI * 0.22;
+controls.maxPolarAngle = Math.PI * 0.72;
+controls.target.set(0, 0, 0);
+controls.addEventListener("change", () => { needsRender = true; });
+
+let spinning = !reduceMotion;
+const spinBtn = document.getElementById("spin");
+spinBtn.setAttribute("aria-pressed", String(spinning));
+spinBtn.addEventListener("click", () => { spinning = !spinning; spinBtn.setAttribute("aria-pressed", String(spinning)); });
+document.getElementById("reset").addEventListener("click", () => {
+	camera.position.set(0, 0.25, 10.5); controls.target.set(0, 0, 0); rig.rotation.set(0, 0, 0); controls.update(); needsRender = true;
+});
+const dock = document.getElementById("dock"), more = document.getElementById("more");
+if (matchMedia("(max-width: 640px)").matches) dock.classList.add("is-collapsed");
+more.addEventListener("click", () => {
+	const open = dock.classList.toggle("is-collapsed") === false;
+	more.setAttribute("aria-expanded", String(open));
+});
+
+/* ---------- Post-processing: multisampled target, a whisper of bloom on the glints ---------- */
+const size = new THREE.Vector2();
+const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 8 });
+const composer = new EffectComposer(renderer, target);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.28, 0.55, 0.9);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+function resize() {
+	const w = window.innerWidth, h = window.innerHeight;
+	renderer.setSize(w, h, false);
+	composer.setPixelRatio(renderer.getPixelRatio());
+	composer.setSize(w, h);
+	camera.aspect = w / h;
+	// keep the whole logo in frame on tall phones
+	camera.position.setLength(Math.max(10.5, 10.5 * (0.75 / Math.min(camera.aspect, 0.75))));
+	camera.updateProjectionMatrix();
+	needsRender = true;
+}
+window.addEventListener("resize", resize);
+
+/* ---------- Loop ---------- */
+let needsRender = true;
+const clock = new THREE.Clock();
+function frame() {
+	const dt = Math.min(clock.getDelta(), 0.05);
+	if (spinning) { rig.rotation.y += dt * 0.35; needsRender = true; }
+	const t = clock.elapsedTime;
+	if (!reduceMotion) { rig.position.y = Math.sin(t * 0.8) * 0.06; needsRender = true; }
+	controls.update();
+	if (needsRender) { composer.render(); needsRender = false; }
+	requestAnimationFrame(frame);
+}
+
+/* ---------- 4K still ---------- */
+document.getElementById("capture").addEventListener("click", () => {
+	const btn = document.getElementById("capture");
+	btn.disabled = true; btn.textContent = "Rendering…";
+	setTimeout(() => {
+		const W = 3840, H = 2160;
+		const prev = { w: window.innerWidth, h: window.innerHeight, dpr: renderer.getPixelRatio(), aspect: camera.aspect };
+		renderer.setPixelRatio(1);
+		renderer.setSize(W, H, false);
+		composer.setPixelRatio(1);
+		composer.setSize(W, H);
+		camera.aspect = W / H; camera.updateProjectionMatrix();
+		composer.render();
+		const url = renderer.domElement.toDataURL("image/png");
+		renderer.setPixelRatio(prev.dpr);
+		resize();
+		const o = document.createElement("div");
+		o.className = "shot";
+		o.innerHTML = '<img alt="4K render of the glass HAYDEX logo"><p>3840 × 2160. Right-click or long-press the image to save it. Tap anywhere to close.</p>';
+		o.querySelector("img").src = url;
+		o.addEventListener("click", () => o.remove());
+		document.body.appendChild(o);
+		btn.disabled = false; btn.textContent = "Render 4K still";
+	}, 30);
+});
+
+applyPreset("crystal");
+resize();
+status.textContent = (renderer.capabilities.isWebGL2 ? "WebGL2" : "WebGL") + " · " + geometry.attributes.position.count.toLocaleString() + " vertices · MSAA 8×";
+document.getElementById("loading").classList.add("is-done");
+window.__haydexGlass = { renderer, scene, camera, composer, rig, applyPreset, ready: true };
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

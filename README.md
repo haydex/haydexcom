@@ -18,3 +18,7 @@ Note: `images/vtracker.png`, `images/btracker.png`, `images/covid-19.png`, `imag
 `app/` is an app-style version of the portfolio (served at `/app/`): an orbit of project categories, a searchable and filterable project hangar with a detail viewer, a journey route with a timeline, a searchable toolbox and a contact composer. Press ⌘K / Ctrl K (or `/`) anywhere to jump to any project, place or tool.
 
 All of its content lives in `app/data.js`. Add a project by adding an entry to `projects` there.
+
+## 3D glass logo
+
+`glass/` renders the HAYDEX logo as real-time 3D glass (three.js, loaded from jsDelivr): physically based transmission with dispersion, a studio lighting environment, glass presets, sliders and a 4K still render. The logo outline was traced from `images/haydexlogo.png` into `images/haydexlogo.svg`.
