@@ -19,6 +19,11 @@ Note: `images/vtracker.png`, `images/btracker.png`, `images/covid-19.png`, `imag
 
 All of its content lives in `app/data.js`. Add a project by adding an entry to `projects` there.
 
-## 3D glass logo
+## 3D logo sculpture
 
-`glass/` renders the HAYDEX logo as real-time 3D glass (three.js, loaded from jsDelivr): physically based transmission with dispersion, a studio lighting environment, glass presets, sliders and a 4K still render. The logo outline was traced from `images/haydexlogo.png` into `images/haydexlogo.svg`.
+`glass/` shows the HAYDEX logo as a real sculpture you can turn in real time (three.js, loaded from jsDelivr). The bowl is turned on a lathe from the logo's own silhouette, the paintbrush has a lacquered handle, a metal ferrule and bristles, the face is inflated into rounded relief, and the ring is a polished torus. The face and bristles are in `glass/haydex-sculpt.glb`, sculpted from `images/haydexlogo.png`.
+
+- Three spot lights (key, rim, fill) cast soft shadows on a studio sweep. Drag their glowing orbs to move them, and change colour, brightness and softness per light.
+- Material looks: glass, porcelain and gold, ink ceramic, bronze and studio clay.
+- **Ray-traced** switches to a progressive GPU path tracer (three-gpu-pathtracer) with true refraction, soft area light and bounce light.
+- **Render 4K still** saves a 3840×2160 image (128 samples when ray-traced).
