@@ -2,16 +2,34 @@
 
 Personal portfolio for HAYDEX (Hayder the astronaut), live at https://www.haydex.com and mirrored at https://haydex.github.io/haydexcom/.
 
-A single static page with no build step:
+Static pages with no build step. To work on them locally, serve the folder (for example `python3 -m http.server`) and open http://localhost:8000.
 
-- `index.html`: content and structure
+## The 3D portfolio (home page)
+
+`index.html` is one scroll-driven journey through "HAYDEX space". The camera starts at the logo sculpture, then visits a dial of orbits (experience), a ring of frames (work), six constellations (toolbox) and a dotted globe (journey), and comes back to the sculpture for the contact chapter. A single brush stroke of ink runs through every chapter. All of the text is real HTML laid over the scene.
+
+- `app/data.js`: every word and number. The 3D portfolio and the portfolio app both read it, so content is edited in one place.
+- `behaviour/portfolio-content.js`: builds the chapters from the data. It does not need WebGL, so the page stays a readable plain page when the 3D stage cannot start.
+- `behaviour/portfolio.js`: the director. It builds the camera path from the page layout, moves the camera with the scroll position, places the floating labels and fits each card to the room it has.
+- `behaviour/portfolio-stage.js`: the sculpture, the lights, the sky, the stars and the brush stroke.
+- `behaviour/portfolio-worlds.js`: the orbit dial, the gallery, the constellations, the globe and the signal rings.
+- `behaviour/portfolio-land.js`: the land mask for the globe (Natural Earth, public domain).
+- `presentation/portfolio.css`: type, colour and layout.
+- `models/haydex-head.bin`: the sculpted head.
+
+three.js is loaded from jsDelivr through an import map. There are two quality tiers, chosen automatically (phones and slower machines get the lighter one). Add `?q=low` or `?q=high` to the address to force one.
+
+In a wide window (6:5 or wider) the words sit beside the scene. In any other window they sit in a card under it. A card that cannot show everything in the room it has is trimmed by the script and gets a "Read more" button, so a card always fits its screen and the rest is one press away.
+
+## The classic page
+
+`classic.html` is the earlier single page, kept as a plain alternative:
+
 - `presentation/index.css`: design tokens (light and dark themes) and layout
 - `behaviour/index.js`: mobile menu, section highlighting, image viewer, copy buttons
 - `images/`, `videos/`: media
 
-To work on it locally, serve the folder (for example `python3 -m http.server`) and open http://localhost:8000.
-
-Note: `images/vtracker.png`, `images/btracker.png`, `images/covid-19.png`, `images/narrative-analysis.png` and `images/haydexfavicon.png` are on the live server but not yet in this repository. Until they are added, the COSMOS cards show a drawn placeholder.
+Note: `images/vtracker.png`, `images/btracker.png`, `images/covid-19.png`, `images/narrative-analysis.png` and `images/haydexfavicon.png` are on the live server but not yet in this repository. Until they are added, the COSMOS cards on the classic page show a drawn placeholder.
 
 ## Interactive portfolio app
 

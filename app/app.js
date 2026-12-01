@@ -135,7 +135,7 @@
 		var firstYear = 2003;
 		var countries = {};
 		D.places.forEach(function (pl) { countries[pl.country] = true; });
-		var featured = ["vtracker", "sharqiya-front", "flash-sport", "computer-science"].map(function (id) { return projById[id]; });
+		var featured = ["mirabelle", "vtracker", "sharqiya-front", "computer-science"].map(function (id) { return projById[id]; }).filter(Boolean);
 
 		view.innerHTML =
 			'<section class="home-hero">' +
@@ -458,7 +458,7 @@
 			$("#journey-count").innerHTML = items.length + (items.length === 1 ? " entry" : " entries") +
 				(state.place ? ' in <strong>' + esc(state.place) + '</strong> <button type="button" class="linkbtn" id="clear-place">Show all places</button>' : "");
 			$("#timeline").innerHTML = items.map(function (j) {
-				var when = j.start === j.end ? String(j.start) : j.start + " – " + (j.end || "now");
+				var when = esc(j.when || (j.start === j.end ? String(j.start) : j.start + " – " + (j.end || "now")));
 				return '<li class="tl__item tl__item--' + j.kind + (j.end ? "" : " is-now") + '">' +
 					'<span class="tl__when">' + when + "</span>" +
 					'<span class="tl__dot" aria-hidden="true"></span>' +
