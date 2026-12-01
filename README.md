@@ -21,9 +21,9 @@ All of its content lives in `app/data.js`. Add a project by adding an entry to `
 
 ## 3D logo sculpture
 
-`glass/` shows the HAYDEX logo as a real sculpture you can turn in real time (three.js, loaded from jsDelivr). The bowl is turned on a lathe from the logo's own silhouette, the paintbrush has a lacquered handle, a metal ferrule and bristles, the face is inflated into rounded relief, and the ring is a polished torus. The face and bristles are in `glass/haydex-sculpt.glb`, sculpted from `images/haydexlogo.png`.
+`glass/` shows the HAYDEX logo as a real sculpture you can turn in real time (three.js, loaded from jsDelivr). The circle of the logo is a round glass bowl, open at the top. Inside it is a sculpted head with closed eyes, a nose, lips, a chin and ears. A cup of ink is set into the top of the head, and a round paintbrush with a lacquered handle, a metal ferrule and a tuft of hair stands in the cup. The head is in `glass/haydex-sculpt.glb` (meshopt-compressed); the bowl, cup and brush are built in code.
 
 - Three spot lights (key, rim, fill) cast soft shadows on a studio sweep. Drag their glowing orbs to move them, and change colour, brightness and softness per light.
-- Material looks: glass, porcelain and gold, ink ceramic, bronze and studio clay.
-- **Ray-traced** switches to a progressive GPU path tracer (three-gpu-pathtracer) with true refraction, soft area light and bounce light.
+- Material looks: porcelain and gold, glass, ink ceramic, bronze and studio clay. The glass bowl can be switched off.
+- **Ray-traced** switches to a progressive GPU path tracer (three-gpu-pathtracer) with true refraction through the bowl, soft area light and bounce light.
 - **Render 4K still** saves a 3840×2160 image (128 samples when ray-traced).

@@ -106,7 +106,7 @@ input[type=range] { width: 100%; accent-color: var(--pen); margin: 0; }
 </script>
 </head>
 <body>
-<canvas id="stage" aria-label="3D sculpture of the HAYDEX logo: a bowl with a paintbrush on a face, inside a ring. Drag to turn it, drag the glowing orbs to move the lights."></canvas>
+<canvas id="stage" aria-label="3D sculpture of the HAYDEX logo: a sculpted head inside a round glass bowl, with a cup of ink set in the top of the head and a paintbrush standing in it. Drag to turn it, drag the glowing orbs to move the lights."></canvas>
 <div class="loading" id="loading">Setting up the studio…</div>
 
 <header class="title">
@@ -124,6 +124,7 @@ input[type=range] { width: 100%; accent-color: var(--pen); margin: 0; }
 			<button class="btn btn--rt" type="button" id="rt" aria-pressed="false">Ray-traced</button>
 			<button class="chip" type="button" id="spin" aria-pressed="false">Turntable</button>
 			<button class="chip" type="button" id="handles" aria-pressed="true">Light handles</button>
+			<button class="chip" type="button" id="bowlToggle" aria-pressed="true">Glass bowl</button>
 			<button class="chip" type="button" id="reset">Reset</button>
 			<button class="chip more" type="button" id="more" aria-expanded="false">Adjust</button>
 		</div>
@@ -131,8 +132,8 @@ input[type=range] { width: 100%; accent-color: var(--pen); margin: 0; }
 	</div>
 	<div class="row collapsible" role="group" aria-label="Material">
 		<span class="label">Material</span>
-		<button class="chip" type="button" data-look="glass" aria-pressed="true">Glass</button>
-		<button class="chip" type="button" data-look="porcelain">Porcelain &amp; gold</button>
+		<button class="chip" type="button" data-look="porcelain" aria-pressed="true">Porcelain &amp; gold</button>
+		<button class="chip" type="button" data-look="glass">Glass</button>
 		<button class="chip" type="button" data-look="ink">Ink ceramic</button>
 		<button class="chip" type="button" data-look="bronze">Bronze</button>
 		<button class="chip" type="button" data-look="clay">Studio clay</button>
@@ -145,6 +146,7 @@ input[type=range] { width: 100%; accent-color: var(--pen); margin: 0; }
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -176,7 +178,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0d14);
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-const HOME = new THREE.Vector3(1.9, 0.9, 9.6);
+const HOME = new THREE.Vector3(-2.0, 0.45, 9.3);
 camera.position.copy(HOME);
 
 /* ---------- HDR studio environment (equirectangular, float) for reflections ---------- */
@@ -218,7 +220,7 @@ scene.environmentIntensity = 0.8;
 
 /* ---------- Seamless studio sweep (floor curving up into a back wall) ---------- */
 function sweep() {
-	const w = 30, depth = 14, r = 4, height = 14, floorY = -2.12;
+	const w = 30, depth = 14, r = 4, height = 14, floorY = -2.02;
 	const pts = [];
 	pts.push(new THREE.Vector2(depth, 0));                          // front edge of floor (z)
 	for (let i = 0; i <= 24; i++) {
@@ -248,157 +250,179 @@ scene.add(cyc);
 const sculpture = new THREE.Group();
 scene.add(sculpture);
 const parts = {};
+const V2 = (x, y) => new THREE.Vector2(x, y);
+const BOWL_Y = -0.25, BOWL_R = 1.74, BOWL_T = 0.05, OPEN = THREE.MathUtils.degToRad(43), FLOOR_Y = -2.02;
+const CUP_Z = -0.07, SHIFT_X = -(930 - CX) * S;       // the cup and brush are centred on the head
 
-// Bowl: turned on a lathe from the logo's own silhouette, hollow with a rolled lip
-const BOWL_X = 930;
-function bowl() {
+// The round glass bowl: the circle of the logo, open at the top where the circle has its gap
+function fishbowl() {
+	const pts = [], foot = 0.6, Rin = BOWL_R - BOWL_T, N = 120;
+	pts.push(V2(0, FLOOR_Y), V2(foot - 0.04, FLOOR_Y), V2(foot, FLOOR_Y + 0.02), V2(foot + 0.01, FLOOR_Y + 0.09));
+	const a0 = Math.asin((foot + 0.03) / BOWL_R), a1 = Math.PI - OPEN;
+	for (let i = 0; i <= N; i++) { const a = a0 + (a1 - a0) * i / N; pts.push(V2(Math.sin(a) * BOWL_R, BOWL_Y - Math.cos(a) * BOWL_R)); }
+	// rolled lip
+	const u = V2(Math.sin(OPEN), Math.cos(OPEN)), t = V2(-Math.cos(OPEN), Math.sin(OPEN)), Rm = BOWL_R - BOWL_T / 2, lip = 0.06;
+	const c = V2(u.x * Rm + t.x * 0.03, BOWL_Y + u.y * Rm + t.y * 0.03);
+	for (let k = 0; k <= 24; k++) { const f = THREE.MathUtils.degToRad(-55 + 290 * k / 24); pts.push(V2(c.x + lip * (Math.cos(f) * u.x + Math.sin(f) * t.x), c.y + lip * (Math.cos(f) * u.y + Math.sin(f) * t.y))); }
+	for (let i = N; i >= 0; i--) { const a = a1 * i / N; pts.push(V2(Math.sin(a) * Rin, BOWL_Y - Math.cos(a) * Rin)); }
+	pts[pts.length - 1].x = 0;
+	const g = new THREE.LatheGeometry(pts, 256);
+	g.computeVertexNormals();
+	const m = new THREE.Mesh(g);
+	m.renderOrder = 10;
+	return m;
+}
+parts.fishbowl = fishbowl();
+sculpture.add(parts.fishbowl);
+
+// The cup set into the top of the head: turned on a lathe from the logo's own silhouette, hollow with a rolled lip
+function cup() {
 	const outer = [[0, 1004], [100, 1001], [200, 988], [282, 962], [338, 925], [375, 870], [394, 800], [398, 730], [404, 696], [434, 670], [462, 642], [471, 608], [462, 580], [440, 568]];
 	const inner = [[418, 574], [404, 598], [390, 650], [376, 730], [366, 800], [346, 862], [300, 912], [220, 942], [110, 955], [0, 958]];
-	const raw = outer.concat(inner).map(([r, y]) => new THREE.Vector2(r * S, -(y - CY) * S));
-	const curve = new THREE.SplineCurve(raw);
-	const pts = curve.getSpacedPoints(220);
+	const raw = outer.concat(inner).map(([r, y]) => V2(r * S, -(y - CY) * S));
+	const pts = new THREE.SplineCurve(raw).getSpacedPoints(240);
 	pts[0].x = 0; pts[pts.length - 1].x = 0;
 	const g = new THREE.LatheGeometry(pts, 256);
 	g.computeVertexNormals();
 	const m = new THREE.Mesh(g);
-	m.position.x = (BOWL_X - CX) * S;
+	m.position.z = CUP_Z;
 	return m;
 }
-parts.bowl = bowl();
-sculpture.add(parts.bowl);
+parts.cup = cup();
+sculpture.add(parts.cup);
 
-// Paintbrush: lacquered handle standing in the bowl, metal ferrule, bristles from the logo's tip
+// Ink in the cup
+parts.ink = new THREE.Mesh(new THREE.CircleGeometry(382 * S, 128));
+parts.ink.rotation.x = -Math.PI / 2;
+parts.ink.position.set(0, -(712 - CY) * S, CUP_Z);
+sculpture.add(parts.ink);
+
+// Paintbrush: a lacquered handle standing in the cup, a metal ferrule, and a round tuft of hair that swells and comes to a curled point
 function brush() {
 	const grp = new THREE.Group();
-	const top = P(1137, 452), bottom = P(1040, 930);
+	const top = P(1137, 452), bottom = P(1040, 938);
 	const dir = new THREE.Vector3(top.x - bottom.x, top.y - bottom.y, 0).normalize();
 	const len = top.distanceTo(bottom);
-	const handleProfile = [];
-	for (let i = 0; i <= 40; i++) {
-		const t = i / 40;
-		const r = (17 + 7 * Math.sin(Math.PI * Math.min(1, t * 1.1)) - 4 * t) * S;
-		handleProfile.push(new THREE.Vector2(r, t * len));
+	const handleProfile = [V2(0, 0)];
+	for (let i = 0; i <= 48; i++) {
+		const t = i / 48;
+		handleProfile.push(V2((24 + 9 * Math.sin(Math.PI * Math.min(1, t * 1.15)) - 2 * t) * S, t * len));
 	}
-	handleProfile.unshift(new THREE.Vector2(0, 0));
-	const handle = new THREE.Mesh(new THREE.LatheGeometry(handleProfile, 64));
-	const ferruleLen = 70 * S;
+	const handle = new THREE.Mesh(new THREE.LatheGeometry(handleProfile, 96));
+	const fl = 120 * S;
 	const ferrule = new THREE.Mesh(new THREE.LatheGeometry([
-		new THREE.Vector2(15 * S, -2 * S), new THREE.Vector2(19 * S, 0), new THREE.Vector2(19 * S, ferruleLen * 0.35),
-		new THREE.Vector2(17.5 * S, ferruleLen * 0.4), new THREE.Vector2(17.5 * S, ferruleLen), new THREE.Vector2(14 * S, ferruleLen + 4 * S)
-	], 64));
-	ferrule.position.y = len - ferruleLen;
+		V2(20 * S, -4 * S), V2(27 * S, 0), V2(28 * S, fl * 0.10), V2(26 * S, fl * 0.13), V2(26 * S, fl * 0.27), V2(28 * S, fl * 0.30),
+		V2(28 * S, fl * 0.36), V2(26.5 * S, fl * 0.39), V2(30 * S, fl * 0.8), V2(36 * S, fl), V2(33 * S, fl + 4 * S), V2(28 * S, fl + 2 * S)
+	], 128));
+	ferrule.position.y = len - fl * 0.5;
 	const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
 	[handle, ferrule].forEach((m) => { m.quaternion.copy(q); m.position.applyQuaternion(q); m.position.add(new THREE.Vector3(bottom.x, bottom.y, 0)); grp.add(m); });
-	parts.handle = handle; parts.ferrule = ferrule;
+
+	// tuft: rings of hair swept along the curve of the logo's brush tip, with real grooves between the hairs
+	const spinePx = [[1137, 452], [1149, 392], [1166, 345], [1200, 290], [1262, 232], [1345, 178], [1418, 128], [1456, 84]];
+	const spine = new THREE.CatmullRomCurve3(spinePx.map(([x, y], i) => { const p = P(x, y), t = i / (spinePx.length - 1); return new THREE.Vector3(p.x, p.y, 0.16 * t * t); }), false, "centripetal");
+	const L = 240, Rn = 384, LOBES = 64;
+	const fr = spine.computeFrenetFrames(L, false);
+	const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+	const pos = new Float32Array((L + 1) * Rn * 3), idx = [];
+	for (let i = 0; i <= L; i++) {
+		const t = i / L, c = spine.getPointAt(t);
+		const body = 34 * Math.pow(1 - t, 1.6) + 62 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 1.1) * (1 - 0.25 * t);
+		for (let j = 0; j < Rn; j++) {
+			const a = j / Rn * Math.PI * 2, lobe = a * LOBES / (Math.PI * 2) + 1.2 * t;
+			const k = Math.floor(lobe), f = lobe - k;
+			const hair = Math.abs(Math.sin(Math.PI * f)) * (0.5 + 0.5 * hash(k)) + 0.25 * Math.abs(Math.sin(Math.PI * 3 * f)) * hash(k + 31);
+			const r = body * S * (1 + 0.06 * Math.min(1, t * 10) * (hair - 0.5)) * (1 + 0.03 * Math.sin(a * 3 + t * 5));
+			const n = fr.normals[i], b = fr.binormals[i], o = (i * Rn + j) * 3;
+			pos[o] = c.x + r * (Math.cos(a) * n.x + Math.sin(a) * b.x);
+			pos[o + 1] = c.y + r * (Math.cos(a) * n.y + Math.sin(a) * b.y);
+			pos[o + 2] = c.z + r * (Math.cos(a) * n.z + Math.sin(a) * b.z);
+		}
+	}
+	for (let i = 0; i < L; i++) for (let j = 0; j < Rn; j++) {
+		const a = i * Rn + j, b = i * Rn + (j + 1) % Rn, c2 = a + Rn, d = b + Rn;
+		idx.push(a, b, c2, b, d, c2);
+	}
+	const tg = new THREE.BufferGeometry();
+	tg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+	tg.setIndex(idx);
+	tg.computeVertexNormals();
+	const tuft = new THREE.Mesh(tg);
+	grp.add(tuft);
+	grp.position.set(SHIFT_X, 0, CUP_Z);
+	parts.handle = handle; parts.ferrule = ferrule; parts.bristles = tuft;
 	return grp;
 }
 sculpture.add(brush());
 
-// Ring: a polished torus arc with rounded ends, leaving the logo's gap at the top
-function ring() {
-	const cx = (887.15 - CX) * S, cy = -(1143.22 - CY) * S, R = 785.52 * S, tube = 37.06 * S;
-	const a0 = THREE.MathUtils.degToRad(132), a1 = THREE.MathUtils.degToRad(47 + 360);
-	const grp = new THREE.Group();
-	const t = new THREE.Mesh(new THREE.TorusGeometry(R, tube, 64, 720, a1 - a0));
-	t.rotation.z = a0;
-	grp.add(t);
-	[a0, a1].forEach((a) => {
-		const cap = new THREE.Mesh(new THREE.SphereGeometry(tube, 64, 32));
-		cap.position.set(Math.cos(a) * R, Math.sin(a) * R, 0);
-		grp.add(cap);
-	});
-	grp.position.set(cx, cy, 0);
-	return grp;
-}
-parts.ring = ring();
-sculpture.add(parts.ring);
-
 /* ---------- Materials ---------- */
-const glass = (tint = 0xffffff, dist = 2.0) => new THREE.MeshPhysicalMaterial({
-	color: 0xffffff, metalness: 0, roughness: 0.01, transmission: 1, thickness: 1.2, ior: 1.52, dispersion: 3,
-	attenuationColor: new THREE.Color(tint), attenuationDistance: dist, clearcoat: 1, clearcoatRoughness: 0.01, specularIntensity: 1
+const PM = (o) => new THREE.MeshPhysicalMaterial(o);
+const glass = (tint = 0xffffff, dist = 2.0) => PM({
+	color: 0xffffff, metalness: 0, roughness: 0.02, transmission: 1, thickness: 1.0, ior: 1.52, dispersion: 2,
+	attenuationColor: new THREE.Color(tint), attenuationDistance: dist, clearcoat: 1, clearcoatRoughness: 0.02, specularIntensity: 1
 });
+// The outer bowl. In the real-time view it is drawn as a clear shell that keeps its reflections at full strength,
+// so the head inside always shows. The ray tracer swaps in true refracting glass.
+const bowlShell = PM({ color: 0x000000, metalness: 0, roughness: 0.03, ior: 1.5, clearcoat: 0, envMapIntensity: 0.9,
+	transparent: true, opacity: 0.06, premultipliedAlpha: true, side: THREE.DoubleSide, depthWrite: false });
+bowlShell.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <premultiplied_alpha_fragment>", ""); };
+bowlShell.customProgramCacheKey = () => "bowl-shell";
+const bowlGlass = PM({ color: 0xffffff, metalness: 0, roughness: 0, transmission: 1, ior: 1.5, thickness: BOWL_T, attenuationColor: new THREE.Color(0xeaf2ff), attenuationDistance: 6 });
+parts.fishbowl.material = bowlShell;
+parts.fishbowl.castShadow = false; parts.fishbowl.receiveShadow = false;
+
+const gold = () => PM({ color: 0xf0c36a, metalness: 1, roughness: 0.16 });
 const LOOKS = {
-	glass: () => ({
-		bowl: glass(0xeef1ff, 2.2), face: glass(0xeef1ff, 2.2), bristles: glass(0xdfe6ff, 1.2), ring: glass(0xeef1ff, 2.2),
-		handle: glass(0x9fb0ff, 0.9),
-		ferrule: new THREE.MeshPhysicalMaterial({ color: 0xe9d2a0, metalness: 1, roughness: 0.12 })
-	}),
 	porcelain: () => ({
-		bowl: new THREE.MeshPhysicalMaterial({ color: 0xf4f2ee, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.04, sheen: 0.3, sheenColor: new THREE.Color(0xffffff) }),
-		face: new THREE.MeshPhysicalMaterial({ color: 0xece8e1, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.2 }),
-		bristles: new THREE.MeshPhysicalMaterial({ color: 0x2a1d14, roughness: 0.42, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color(0xb08a62), clearcoat: 0.3 }),
-		ring: new THREE.MeshPhysicalMaterial({ color: 0xf0c36a, metalness: 1, roughness: 0.16 }),
-		handle: new THREE.MeshPhysicalMaterial({ color: 0x0f1020, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03 }),
-		ferrule: new THREE.MeshPhysicalMaterial({ color: 0xf0c36a, metalness: 1, roughness: 0.14 })
+		head: PM({ color: 0xefebe4, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.25, sheen: 0.25, sheenColor: new THREE.Color(0xffffff) }),
+		cup: gold(),
+		ink: PM({ color: 0x0b1560, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02 }),
+		handle: PM({ color: 0x0f1020, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03 }),
+		ferrule: gold(),
+		bristles: PM({ color: 0x2a1d14, roughness: 0.45, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color(0xb08a62) })
+	}),
+	glass: () => ({
+		head: glass(0xdfe8ff, 1.6), cup: glass(0xbfd0ff, 0.9),
+		ink: PM({ color: 0x1a2fc4, roughness: 0.04, clearcoat: 1 }),
+		handle: glass(0x9fb0ff, 0.6), ferrule: PM({ color: 0xe9d2a0, metalness: 1, roughness: 0.12 }), bristles: glass(0xdfe6ff, 0.8)
 	}),
 	ink: () => ({
-		bowl: new THREE.MeshPhysicalMaterial({ color: 0x1d2f9c, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 }),
-		face: new THREE.MeshPhysicalMaterial({ color: 0x24339e, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.1 }),
-		bristles: new THREE.MeshPhysicalMaterial({ color: 0x0c0d18, roughness: 0.55, clearcoat: 0.6 }),
-		ring: new THREE.MeshPhysicalMaterial({ color: 0xf0c36a, metalness: 1, roughness: 0.18 }),
-		handle: new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.25, clearcoat: 1 }),
-		ferrule: new THREE.MeshPhysicalMaterial({ color: 0xd9dce6, metalness: 1, roughness: 0.15 })
+		head: PM({ color: 0x24339e, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.08 }),
+		cup: PM({ color: 0xf4f2ee, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.04 }),
+		ink: PM({ color: 0x05070f, roughness: 0.04, clearcoat: 1 }),
+		handle: PM({ color: 0xf4efe6, roughness: 0.25, clearcoat: 1 }),
+		ferrule: gold(),
+		bristles: PM({ color: 0x0c0d18, roughness: 0.5, clearcoat: 0.5 })
 	}),
 	bronze: () => {
-		const br = new THREE.MeshPhysicalMaterial({ color: 0xc98d55, metalness: 1, roughness: 0.28 });
-		return { bowl: br, face: br, ring: br, ferrule: br,
-			bristles: new THREE.MeshPhysicalMaterial({ color: 0x3a2a1c, metalness: 0.6, roughness: 0.45 }),
-			handle: new THREE.MeshPhysicalMaterial({ color: 0x2a1c12, metalness: 0.4, roughness: 0.3, clearcoat: 1 }) };
+		const br = PM({ color: 0xc98d55, metalness: 1, roughness: 0.3 });
+		return { head: br, cup: PM({ color: 0xd9a066, metalness: 1, roughness: 0.14 }), ferrule: br,
+			ink: PM({ color: 0x14100c, roughness: 0.05, clearcoat: 1 }),
+			bristles: PM({ color: 0x3a2a1c, metalness: 0.6, roughness: 0.45 }),
+			handle: PM({ color: 0x2a1c12, metalness: 0.4, roughness: 0.3, clearcoat: 1 }) };
 	},
 	clay: () => {
-		const c = new THREE.MeshPhysicalMaterial({ color: 0xd8d4cc, roughness: 0.85 });
-		return { bowl: c, face: c, ring: c, bristles: c, handle: c, ferrule: c };
+		const c = PM({ color: 0xd8d4cc, roughness: 0.85 });
+		return { head: c, cup: c, ink: c, bristles: c, handle: c, ferrule: c };
 	}
 };
-
-// Paintbrush bristles: thousands of fine hair grooves running from the ferrule to the tip, added in the shader
-const BR_BASE = P(1137, 452), BR_TIP = P(1450, 90);
-function bristleHair(mat) {
-	mat.onBeforeCompile = (sh) => {
-		sh.uniforms.brBase = { value: new THREE.Vector2(BR_BASE.x, BR_BASE.y) };
-		sh.uniforms.brTip = { value: new THREE.Vector2(BR_TIP.x, BR_TIP.y) };
-		sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vObjPos;")
-			.replace("#include <begin_vertex>", "#include <begin_vertex>\nvObjPos = position;");
-		sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-varying vec3 vObjPos; uniform vec2 brBase; uniform vec2 brTip;
-float brHash(float n){ return fract(sin(n) * 43758.5453); }`)
-			.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-{
-	vec2 ax = normalize(brTip - brBase), side = vec2(-ax.y, ax.x);
-	vec2 q = vObjPos.xy - brBase;
-	float along = dot(q, ax) / length(brTip - brBase);
-	float across = dot(q, side) + vObjPos.z * 0.35 + 0.02 * sin(along * 9.0);
-	float f = across * 320.0;
-	float aa = clamp(1.0 - fwidth(f) * 1.2, 0.0, 1.0);
-	float id = floor(f);
-	float w = sin(fract(f) * 3.14159) * (0.55 + 0.45 * brHash(id));
-	float g = cos(fract(f) * 3.14159) * (0.6 + 0.4 * brHash(id + 7.0));
-	vec3 sideV = normalize((viewMatrix * vec4(side, 0.0, 0.0)).xyz);
-	normal = normalize(normal + sideV * g * 0.45 * aa * smoothstep(0.02, 0.12, along));
-}`);
-	};
-	mat.customProgramCacheKey = () => "bristles";
-	return mat;
-}
-let look = "glass";
+let look = "porcelain";
 function applyLook(name) {
 	look = name;
 	const m = LOOKS[name]();
 	const set = (obj, mat) => obj && obj.traverse((o) => { if (o.isMesh) { o.material = mat; const isGlass = mat.transmission > 0; o.castShadow = !isGlass; o.receiveShadow = !isGlass; } });
-	set(parts.bowl, m.bowl); set(parts.face, m.face);
-	set(parts.bristles, bristleHair(m.bristles.clone()));
-	set(parts.ring, m.ring); set(parts.handle, m.handle); set(parts.ferrule, m.ferrule);
+	["head", "cup", "ink", "handle", "ferrule", "bristles"].forEach((k) => set(parts[k], m[k]));
 	document.querySelectorAll("[data-look]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.look === name)));
 	invalidate(true);
 }
 
 /* ---------- Lights you can move ---------- */
-const target = new THREE.Vector3(0, 0.1, 0);
+const target = new THREE.Vector3(0, -0.1, 0);      // where the lights aim
+const VIEW = new THREE.Vector3(0, -0.5, 0);        // where the camera looks: a little low, so the sculpture sits above the controls
 const LIGHTS = [
-	{ id: "key", name: "Key", color: "#fff1dc", intensity: 260, pos: [5.5, 6.5, 6.5], angle: 0.42 },
-	{ id: "rim", name: "Rim", color: "#9fb4ff", intensity: 340, pos: [-6.5, 4.5, -5.5], angle: 0.5 },
-	{ id: "fill", name: "Fill", color: "#ffd3b5", intensity: 70, pos: [-6, 1.2, 6], angle: 0.6 }
+	{ id: "key", name: "Key", color: "#fff1dc", intensity: 300, pos: [-5.8, 4.6, 7.2], angle: 0.42 },
+	{ id: "rim", name: "Rim", color: "#9fb4ff", intensity: 340, pos: [6.5, 4.5, -5.5], angle: 0.5 },
+	{ id: "fill", name: "Fill", color: "#ffd3b5", intensity: 85, pos: [6.5, 0.6, 6], angle: 0.6 }
 ];
 const handleGroup = new THREE.Group();
 scene.add(handleGroup);
@@ -451,7 +475,7 @@ const select = (L) => LIGHTS.forEach((x) => x.card.classList.toggle("is-selected
 /* ---------- Camera controls ---------- */
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.07;
-controls.target.copy(target);
+controls.target.copy(VIEW);
 controls.minDistance = 4; controls.maxDistance = 18;
 controls.maxPolarAngle = Math.PI * 0.53;
 controls.addEventListener("change", () => invalidate());
@@ -504,9 +528,12 @@ btn("handles").addEventListener("click", () => {
 	handlesOn = !handlesOn; btn("handles").setAttribute("aria-pressed", String(handlesOn));
 	LIGHTS.forEach((L) => (L.orb.visible = handlesOn && L.on)); invalidate();
 });
+btn("bowlToggle").addEventListener("click", () => {
+	parts.fishbowl.visible = !parts.fishbowl.visible; btn("bowlToggle").setAttribute("aria-pressed", String(parts.fishbowl.visible)); invalidate(true);
+});
 btn("spin").addEventListener("click", () => { spinning = !spinning; btn("spin").setAttribute("aria-pressed", String(spinning)); });
 btn("reset").addEventListener("click", () => {
-	camera.position.copy(HOME); controls.target.copy(target); sculpture.rotation.set(0, 0, 0);
+	camera.position.copy(HOME); controls.target.copy(VIEW); sculpture.rotation.set(0, 0, 0);
 	LIGHTS.forEach((L) => { L.spot.position.fromArray(L.pos); L.orb.position.copy(L.spot.position); });
 	controls.update(); invalidate();
 });
@@ -552,6 +579,7 @@ async function setTracing(on) {
 	tracing = on;
 	btn("rt").setAttribute("aria-pressed", String(on));
 	handleGroup.visible = !on || handlesOn;
+	parts.fishbowl.material = on ? bowlGlass : bowlShell;
 	if (on) { handleGroup.visible = false; tracer.setScene(scene, camera); }
 	invalidate(true);
 }
@@ -580,8 +608,12 @@ function frame() {
 	if (tracing && tracer) {
 		if (sceneDirty) { tracer.setScene(scene, camera); sceneDirty = false; dirty = false; }
 		else if (dirty) { tracer.updateCamera(); tracer.updateLights(); dirty = false; }
-		tracer.renderSample();
-		statusEl.innerHTML = "Ray-traced · <b>" + Math.floor(tracer.samples) + "</b> samples";
+		try {
+			tracer.renderSample();
+			statusEl.innerHTML = "Ray-traced · <b>" + Math.floor(tracer.samples) + "</b> samples";
+		} catch (err) {
+			console.error(err); setTracing(false); statusEl.textContent = "Ray tracing stopped on this device. Showing the real-time view.";
+		}
 	} else if (dirty) {
 		composer.render();
 		dirty = false; sceneDirty = false;
@@ -629,30 +661,41 @@ btn("capture").addEventListener("click", () => {
 	}, 30);
 });
 
-/* ---------- Load the sculpted face and bristles ---------- */
-new GLTFLoader().load(MODEL_URL, (gltf) => {
+/* ---------- Load the sculpted head ---------- */
+const onModel = (gltf) => {
+	// bake the compressed model into plain positions at true size, then compute smooth normals
+	const head = new THREE.Group();
+	gltf.scene.updateMatrixWorld(true);
 	gltf.scene.traverse((o) => {
 		if (!o.isMesh) return;
-		let g = o.geometry;
-		g.deleteAttribute("normal");
-		g = mergeVertices(g, 1e-5);
+		const src = o.geometry.attributes.position, pos = new Float32Array(src.count * 3), v = new THREE.Vector3();
+		for (let i = 0; i < src.count; i++) { v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; }
+		let g = new THREE.BufferGeometry();
+		g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+		g.setIndex(Array.from(o.geometry.index.array));
+		g = mergeVertices(g, 1e-6);
 		g.computeVertexNormals();
-		o.geometry = g;
+		head.add(new THREE.Mesh(g));
 	});
-	parts.face = gltf.scene.getObjectByName("face");
-	parts.bristles = gltf.scene.getObjectByName("leaf");
-	sculpture.add(gltf.scene);
-	applyLook("glass");
+	parts.head = head;
+	sculpture.add(head);
+	applyLook("porcelain");
 	resize();
 	let tris = 0;
 	sculpture.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
 	statusEl.innerHTML = "<b>" + Math.round(tris).toLocaleString() + "</b> triangles · MSAA 8× · soft shadows";
 	document.getElementById("loading").classList.add("is-done");
-	window.__haydex = { renderer, scene, camera, composer, sculpture, applyLook, setTracing, LIGHTS, get tracer() { return tracer; }, ready: true };
+	window.__haydex = { renderer, scene, camera, composer, controls, sculpture, parts, applyLook, setTracing, LIGHTS, get tracer() { return tracer; }, ready: true };
 	requestAnimationFrame(frame);
-}, undefined, () => {
-	statusEl.textContent = "Couldn't load the sculpture model.";
-});
+};
+const onModelError = (err) => { statusEl.textContent = "Couldn't load the sculpture model."; console.error(err); };
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const embedded = document.getElementById("model-data");
+if (embedded) {
+	try { loader.parse(Uint8Array.from(atob(embedded.textContent.trim()), (c) => c.charCodeAt(0)).buffer, "", onModel, onModelError); } catch (err) { onModelError(err); }
+} else {
+	loader.load(MODEL_URL, onModel, undefined, onModelError);
+}
 </script>
 </body>
 </html>
