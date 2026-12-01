@@ -1,9 +1,11 @@
 /*
 	HAYDEX 3D portfolio: the stage.
-	Helpers, the head model decoder, the studio light, the sculpture, the sky, the stars
+	Helpers, the lion model loader, the studio light, the sculpture, the sky, the stars
 	and the brush stroke that runs through every chapter. No page logic lives here.
 */
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 export const V3 = THREE.Vector3;
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -33,78 +35,50 @@ const NOISE2 = /* glsl */`
 		return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y);
 	}`;
 
-/* ---------- Head model: the HXM1 container ---------- */
+/* ---------- The lion: a compressed glTF in three parts, with baked data on every vertex ---------- */
 /*
-	The head is stored as a gzip file of strip-ordered triangles. Indices count back from a running
-	high-water mark and positions are 16-bit residuals from a parallelogram prediction, so the browser
-	can unpack it with DecompressionStream and a few plain loops. tools/pack_head.py writes the format.
+	The file holds the head (face and mane), the eyes and the base as separate meshes. Every vertex carries its true
+	normal from the sculpt and a colour set that is not a colour at all: the direction its hair runs, and how open that
+	point is to the sky. The materials of the sculpture read it as the "lion" attribute. A second set, "tone", holds the
+	natural shade of that point from black to cream, which the living look turns into the colours of a lion.
 */
-function decodeHXM(b) {
-	if (b[0] !== 72 || b[1] !== 88 || b[2] !== 77 || b[3] !== 49) throw new Error("Not a HXM1 model");
-	const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-	const nv = dv.getUint32(4, true), nt = dv.getUint32(8, true);
-	const lx = dv.getFloat32(12, true), ly = dv.getFloat32(16, true), lz = dv.getFloat32(20, true), q = dv.getFloat32(24, true);
-	let ip = 36, pp = 36 + dv.getUint32(28, true);
-	const P = new Int32Array(nv * 3), I = new Uint32Array(nt * 3);
-	const varint = (at) => { let v = 0, s = 0, x; do { x = b[at++]; v |= (x & 127) << s; s += 7; } while (x > 127); return [v >>> 0, at]; };
-	let hw = 0, p0 = -1, p1 = -1, p2 = -1;
-	const tri = [0, 0, 0];
-	for (let t = 0; t < nt; t++) {
-		for (let k = 0; k < 3; k++) {
-			let code; [code, ip] = varint(ip);
-			if (code !== 0) { tri[k] = hw - code; continue; }
-			let ax = 0, ay = 0, az = 0;
-			const a = tri[0], c = tri[1];
-			const inPrev = (v) => v === p0 || v === p1 || v === p2;
-			if (k === 2 && p0 >= 0 && a !== c && inPrev(a) && inPrev(c)) {
-				// the new corner completes a parallelogram with the triangle before it
-				let o = -1, n = 0;
-				if (p0 !== a && p0 !== c) { o = p0; n++; }
-				if (p1 !== a && p1 !== c) { o = p1; n++; }
-				if (p2 !== a && p2 !== c) { o = p2; n++; }
-				if (n === 1) { ax = P[a * 3] + P[c * 3] - P[o * 3]; ay = P[a * 3 + 1] + P[c * 3 + 1] - P[o * 3 + 1]; az = P[a * 3 + 2] + P[c * 3 + 2] - P[o * 3 + 2]; }
-				else { ax = P[c * 3]; ay = P[c * 3 + 1]; az = P[c * 3 + 2]; }
-			} else if (k > 0) {
-				const j = tri[k - 1]; ax = P[j * 3]; ay = P[j * 3 + 1]; az = P[j * 3 + 2];
-			} else if (hw > 0) {
-				const j = hw - 1; ax = P[j * 3]; ay = P[j * 3 + 1]; az = P[j * 3 + 2];
-			}
-			let z;
-			[z, pp] = varint(pp); P[hw * 3] = ax + ((z >>> 1) ^ -(z & 1));
-			[z, pp] = varint(pp); P[hw * 3 + 1] = ay + ((z >>> 1) ^ -(z & 1));
-			[z, pp] = varint(pp); P[hw * 3 + 2] = az + ((z >>> 1) ^ -(z & 1));
-			tri[k] = hw++;
-		}
-		I[t * 3] = tri[0]; I[t * 3 + 1] = tri[1]; I[t * 3 + 2] = tri[2];
-		p0 = tri[0]; p1 = tri[1]; p2 = tri[2];
-	}
-	const pos = new Float32Array(nv * 3);
-	for (let i = 0; i < nv; i++) { pos[i * 3] = lx + P[i * 3] * q; pos[i * 3 + 1] = ly + P[i * 3 + 1] * q; pos[i * 3 + 2] = lz + P[i * 3 + 2] * q; }
-	const g = new THREE.BufferGeometry();
-	g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-	g.setIndex(new THREE.BufferAttribute(I, 1));
-	g.computeVertexNormals();
-	return g;
-}
-
-/* Loads the head from an embedded base64 block when the page carries one, otherwise from a URL. */
 export async function loadHead(url, embeddedId) {
-	let bytes;
+	let buffer;
 	const emb = embeddedId && document.getElementById(embeddedId);
 	if (emb) {
-		const bin = atob(emb.textContent.replace(/\s+/g, ""));
-		bytes = new Uint8Array(bin.length);
+		const bin = atob(emb.textContent.replace(/\s+/g, "")), bytes = new Uint8Array(bin.length);
 		for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+		buffer = bytes.buffer;
 	} else {
 		const res = await fetch(url);
 		if (!res.ok) throw new Error("Head model: HTTP " + res.status);
-		bytes = new Uint8Array(await res.arrayBuffer());
+		buffer = await res.arrayBuffer();
 	}
-	if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-		const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-		bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-	}
-	return decodeHXM(bytes);
+	const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, "");
+	gltf.scene.updateMatrixWorld(true);
+	const parts = {}, v = new V3();
+	gltf.scene.traverse((o) => {
+		if (!o.isMesh) return;
+		const name = ["head", "eyes", "base"].find((n) => o.name === n || (o.parent && o.parent.name === n)) || "head";
+		const src = o.geometry.attributes.position, stored = o.geometry.attributes.normal;
+		const pos = new Float32Array(src.count * 3), nrm = new Float32Array(src.count * 3), nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+		for (let i = 0; i < src.count; i++) {                              // unpack to true size once, so nothing downstream needs the file's own scale
+			v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld);
+			pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+			if (!stored) continue;
+			v.fromBufferAttribute(stored, i).applyMatrix3(nm).normalize();
+			nrm[i * 3] = v.x; nrm[i * 3 + 1] = v.y; nrm[i * 3 + 2] = v.z;
+		}
+		const g = new THREE.BufferGeometry();
+		g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+		g.setIndex(o.geometry.index);
+		if (stored) g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3)); else g.computeVertexNormals();
+		g.setAttribute("lion", o.geometry.attributes.color);
+		if (o.geometry.attributes.color_1) g.setAttribute("tone", o.geometry.attributes.color_1);
+		parts[name] = g;
+	});
+	if (!parts.head) throw new Error("Head model: no head in the file");
+	return parts;
 }
 
 /* ---------- Studio light for reflections: a float equirectangular map of soft boxes ---------- */
@@ -140,12 +114,13 @@ export function studioEnv(W = 1024) {
 	return t;
 }
 
-/* ---------- The sculpture: a glass bowl, the head, the cup of ink and the brush ---------- */
+/* ---------- The sculpture: a glass bowl, the lion's head, the cup of ink and the brush ---------- */
 const S = 0.0021442495126705653, CX = 888, CY = 1026;          // logo pixels to scene units
 const P2 = (x, y) => new THREE.Vector2((x - CX) * S, -(y - CY) * S);
 const V2 = (x, y) => new THREE.Vector2(x, y);
 const BOWL_Y = -0.25, BOWL_R = 1.74, BOWL_T = 0.05, OPEN = rad(43), FLOOR_Y = -2.02;
 const CUP_Z = -0.07, SHIFT_X = -(930 - CX) * S;
+const CUP_S = 0.66, CUP_Y = 0.07 - CUP_S * 0.047;              // the cup sits on the lion's head between the ears, at two thirds of its size in the logo
 /* Where the hair of the brush ends. The ink stroke starts here. */
 export const BRUSH_TIP = new V3((1456 - CX) * S + SHIFT_X, -(84 - CY) * S, 0.16 + CUP_Z);
 
@@ -227,24 +202,172 @@ function brushParts(detail) {
 	return { grp, handle, ferrule, tuft };
 }
 
-export function buildSculpture(headGeometry, detail = 1, env = null) {
+/*
+	Teaches the physical material to use what is baked on the lion. Ambient light and reflections fade inside the creases,
+	direct light is held back a little in the deepest ones (finer than a shadow map can resolve), the glaze gathers
+	cooler and rougher where the surface is closed in, and on fur the highlights stretch across the hair.
+*/
+function lionMaterial(params, fx = {}) {
+	if (fx.aniso) params.anisotropy = 1;                 // switches the anisotropic highlight on; its direction and strength come from the hair
+	const m = new THREE.MeshPhysicalMaterial(params);
+	const u = {
+		lionAO: { value: fx.ao ?? 1 }, lionCavity: { value: fx.cavity ?? 0.4 }, lionAniso: { value: fx.aniso ?? 0 },
+		lionTint: { value: new THREE.Color(fx.tint ?? 0x000000) }, lionTintAmount: { value: fx.tintAmount ?? 0 }, lionRough: { value: fx.rough ?? 0 }
+	};
+	m.onBeforeCompile = (sh) => {
+		Object.assign(sh.uniforms, u);
+		sh.vertexShader = sh.vertexShader
+			.replace("#include <common>", "#include <common>\nattribute vec4 lion;\nvarying vec4 vLion;")
+			// the direction of the hair is stored in five bits a channel and the openness in six
+			.replace("#include <begin_vertex>", "#include <begin_vertex>\n\tvLion = vec4( mat3( modelViewMatrix ) * ( lion.rgb * ( 255.0 / 31.0 ) * 2.0 - 1.0 ), lion.a * ( 255.0 / 63.0 ) );");
+		sh.fragmentShader = sh.fragmentShader
+			.replace("#include <common>", "#include <common>\nvarying vec4 vLion;\nuniform float lionAO, lionCavity, lionAniso, lionTintAmount, lionRough;\nuniform vec3 lionTint;")
+			.replace("#include <color_fragment>", `#include <color_fragment>
+	float lionOpen = clamp( vLion.w, 0.0, 1.0 );
+	float lionCrease = 1.0 - smoothstep( 0.12, 0.72, lionOpen );
+	diffuseColor.rgb = mix( diffuseColor.rgb, lionTint, lionCrease * lionTintAmount );`)
+			.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n\troughnessFactor = min( 1.0, roughnessFactor + lionCrease * lionRough );")
+			.replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>
+	#ifdef USE_ANISOTROPY
+	{
+		vec3 lionHair = vLion.xyz - normal * dot( vLion.xyz, normal );
+		float lionLen = length( lionHair );
+		if ( lionLen > 0.05 ) {
+			lionHair /= lionLen;
+			material.anisotropy = clamp( lionAniso * smoothstep( 0.1, 0.6, lionLen ), 0.0, 0.95 );
+		} else {
+			lionHair = normalize( cross( normal, abs( normal.y ) < 0.99 ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 ) ) );
+			material.anisotropy = 0.0;
+		}
+		material.alphaT = mix( pow2( material.roughness ), 1.0, pow2( material.anisotropy ) );
+		material.anisotropyB = lionHair;                      // smooth along the hair
+		material.anisotropyT = cross( normal, lionHair );     // rough across it, so the highlight runs across the strands
+	}
+	#endif`)
+			.replace("#include <aomap_fragment>", `#include <aomap_fragment>
+	{
+		float lionShade = mix( 1.0, lionOpen, lionAO );
+		reflectedLight.indirectDiffuse *= lionShade;
+		#if defined( USE_CLEARCOAT )
+			clearcoatSpecularIndirect *= lionShade;
+		#endif
+		#if defined( USE_SHEEN )
+			sheenSpecularIndirect *= lionShade;
+		#endif
+		#if defined( USE_ENVMAP ) && defined( STANDARD )
+			reflectedLight.indirectSpecular *= computeSpecularOcclusion( saturate( dot( geometryNormal, geometryViewDir ) ), lionShade, material.roughness );
+		#endif
+		float lionDirect = mix( 1.0, smoothstep( 0.0, 0.5, lionOpen ), lionCavity );
+		reflectedLight.directDiffuse *= lionDirect;
+		reflectedLight.directSpecular *= lionDirect;
+	}`);
+	};
+	m.customProgramCacheKey = () => "lion";
+	return m;
+}
+
+/* The colours of a living lion, from the tone baked on each vertex: black, dark brown, rust, tawny, pale tawny, cream. */
+const hexRamp = (stops) => stops.map(([t, hex]) => [t, new THREE.Color(hex)]);          // THREE.Color turns sRGB hex into linear light
+const FUR_RAMP = hexRamp([[0, 0x080605], [0.1, 0x1a110c], [0.24, 0x3a2616], [0.42, 0x6b4622], [0.58, 0x9a6f3a], [0.7, 0xbd9560], [0.84, 0xd9c097], [1, 0xf3ead6]]);
+const EYE_RAMP = hexRamp([[0, 0x050302], [0.12, 0x140a04], [0.4, 0x8a4a0c], [0.62, 0xd08a14], [0.8, 0xf0b63a], [1, 0xffd978]]);
+function rampColours(tone, ramp) {
+	const out = new Float32Array(tone.count * 3);
+	for (let i = 0; i < tone.count; i++) {
+		const t = tone.getX(i);
+		let k = 1;
+		while (k < ramp.length - 1 && ramp[k][0] < t) k++;
+		const [t0, a] = ramp[k - 1], [t1, b] = ramp[k], f = clamp((t - t0) / (t1 - t0));
+		out[i * 3] = lerp(a.r, b.r, f); out[i * 3 + 1] = lerp(a.g, b.g, f); out[i * 3 + 2] = lerp(a.b, b.b, f);
+	}
+	return new THREE.BufferAttribute(out, 3);
+}
+
+/* Whiskers: fine tapered hairs from the same rows of pits that are carved into the lip of the model. Only the living lion wears them. */
+function whiskerGeometry(SEG = 24, RING = 6) {
+	const FU = 0.8, T = [0, -0.272, -0.1], C = [0.27, -0.84, 1.46], R = [0.3, 0.24, 0.3];      // face units to scene units, and the pad of the upper lip
+	const ROWS = [22, 5, -12, -29], COLS = [5, 6, 6, 5], rnd = prng(20261201);
+	const pos = [], idx = [], centre = new V3(0, BOWL_Y, 0), V = () => new V3();
+	const a = V(), b = V(), c = V(), p = V(), tan = V(), n1 = V(), n2 = V(), q = V();
+	for (let r = 0; r < 4; r++) for (let k = 0; k < COLS[r]; k++) {
+		const th = rad(10 + 13 * k + (r & 1 ? 6 : 0)), ph = rad(ROWS[r] - 0.8 * k);
+		const d = V().set(Math.sin(th) * Math.cos(ph), Math.sin(ph), Math.cos(th) * Math.cos(ph));
+		const out = V().set(d.x / R[0], d.y / R[1], d.z / R[2]).normalize();                // which way the lip faces at this pit
+		const len = (0.13 + 0.2 * (k / 5) + 0.08 * rnd()) * (r === 0 ? 0.6 : r === 3 ? 0.8 : 1);   // longest in the middle rows and toward the cheek
+		const droop = [-0.12, 0, 0.12, 0.22][r] + 0.22 * rnd(), sweep = 0.1 + 0.35 * rnd(), thick = 0.0021 + 0.001 * (len / 0.41);   // the top row lifts, the bottom row hangs
+		for (const sx of [1, -1]) {
+			a.set(T[0] + FU * (C[0] + R[0] * d.x), T[1] + FU * (C[1] + R[1] * d.y), T[2] + FU * (C[2] + R[2] * d.z)).addScaledVector(out, -0.012);
+			b.copy(a).addScaledVector(out, len * 0.42).add(q.set(len * 0.16, 0, 0));
+			c.copy(a).addScaledVector(out, len * 0.3).add(q.set(len * 0.85, -len * droop, -len * sweep));
+			a.x *= sx; b.x *= sx; c.x *= sx;
+			const base = pos.length / 3;
+			for (let i = 0; i <= SEG; i++) {
+				const t = i / SEG, u = 1 - t;
+				p.set(0, 0, 0).addScaledVector(a, u * u).addScaledVector(b, 2 * u * t).addScaledVector(c, t * t);
+				q.copy(p).sub(centre);
+				if (q.length() > 1.63) p.copy(centre).addScaledVector(q.normalize(), 1.63);     // nothing passes through the glass
+				tan.copy(b).sub(a).multiplyScalar(u).addScaledVector(q.copy(c).sub(b), t).normalize();
+				n1.set(0, 1, 0).cross(tan).normalize(); n2.copy(tan).cross(n1);
+				const rr = thick * Math.pow(1 - t, 0.8) + 0.0005;
+				for (let j = 0; j < RING; j++) {
+					const an = j / RING * Math.PI * 2, cs = Math.cos(an) * rr, sn = Math.sin(an) * rr;
+					pos.push(p.x + n1.x * cs + n2.x * sn, p.y + n1.y * cs + n2.y * sn, p.z + n1.z * cs + n2.z * sn);
+				}
+			}
+			for (let i = 0; i < SEG; i++) for (let j = 0; j < RING; j++) {
+				const i0 = base + i * RING + j, i1 = base + i * RING + (j + 1) % RING;
+				idx.push(i0, i1, i0 + RING, i1, i1 + RING, i0 + RING);
+			}
+		}
+	}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+	g.setIndex(idx);
+	g.computeVertexNormals();
+	return g;
+}
+
+/*
+	The sculpture has two finishes. "lion" is the living one: natural fur colours, amber eyes and whiskers.
+	"porcelain" is the white glaze with gold eyes, after the white mark of the logo.
+*/
+export function buildSculpture(model, detail = 1, env = null, look = "lion") {
 	const group = new THREE.Group();
 	// Every material takes the studio map itself, so each can reflect it at its own strength.
 	const PM = (o, reflect = 1) => new THREE.MeshPhysicalMaterial(Object.assign({ envMap: env, envMapIntensity: reflect }, o));
 	const gold = () => PM({ color: 0xf0c36a, metalness: 1, roughness: 0.16 }, 1.05);
 	const seg = detail > 0.8 ? 128 : 88;
+	const living = look !== "porcelain" && !!model.head.getAttribute("tone");
+	const FUR_GAIN = 1.3;         // space is darker than a studio, so the fur answers its light a little more strongly
 
-	const head = new THREE.Mesh(headGeometry, PM({ color: 0xe9e4da, roughness: 0.46, clearcoat: 0.3, clearcoatRoughness: 0.32, sheen: 0.2, sheenColor: new THREE.Color(0xffffff) }, 0.42));
+	const glaze = (o, fx) => lionMaterial(Object.assign({ envMap: env, envMapIntensity: 0.42, color: 0xe9e4da, roughness: 0.44, clearcoat: 0.34, clearcoatRoughness: 0.28 }, o), fx);
+	const lion = [];
+	let head;
+	if (living) {
+		// fur that takes its colour from the model and its highlights from the lie of the hair; wet amber eyes; a dark stone base
+		for (const k of ["head", "eyes"]) if (model[k] && model[k].getAttribute("tone")) model[k].setAttribute("color", rampColours(model[k].getAttribute("tone"), k === "eyes" ? EYE_RAMP : FUR_RAMP));
+		head = new THREE.Mesh(model.head, lionMaterial({ envMap: env, envMapIntensity: 0.6, color: new THREE.Color().setScalar(FUR_GAIN), vertexColors: true, roughness: 0.6, sheen: 0.45, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xf2ddb8) }, { cavity: 0.65, aniso: 0.75 }));
+		lion.push(head);
+		if (model.eyes) lion.push(new THREE.Mesh(model.eyes, PM({ color: 0xffffff, vertexColors: !!model.eyes.getAttribute("color"), roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03 }, 1)));
+		if (model.base) lion.push(new THREE.Mesh(model.base, glaze({ color: 0x23262e, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.3 }, { cavity: 0.2 })));
+		lion.push(new THREE.Mesh(detail > 0.8 ? whiskerGeometry() : whiskerGeometry(14, 5), PM({ color: 0xf3eee2, roughness: 0.38, sheen: 0.4, sheenColor: new THREE.Color(0xffffff) }, 0.6)));
+	} else {
+		// porcelain, with the glaze pooling a little cooler in the creases of the mane; the eyes are polished gold
+		head = new THREE.Mesh(model.head, glaze({ sheen: 0.2, sheenColor: new THREE.Color(0xffffff) }, { tint: 0x8892a2, tintAmount: 0.55, rough: 0.14 }));
+		lion.push(head);
+		if (model.eyes) lion.push(new THREE.Mesh(model.eyes, PM({ color: 0xf0c36a, metalness: 1, roughness: 0.1 }, 1.05)));
+		if (model.base) lion.push(new THREE.Mesh(model.base, glaze({}, { cavity: 0.2 })));
+	}
 	const cup = new THREE.Mesh(cupGeometry(seg), gold());
-	cup.position.z = CUP_Z;
-	const ink = new THREE.Mesh(new THREE.CircleGeometry(382 * S, 96), PM({ color: 0x0b1560, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02 }));
+	cup.scale.setScalar(CUP_S);
+	cup.position.set(0, CUP_Y, CUP_Z);
+	const ink = new THREE.Mesh(new THREE.CircleGeometry(382 * S * CUP_S, 96), PM({ color: 0x0b1560, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02 }));
 	ink.rotation.x = -Math.PI / 2;
-	ink.position.set(0, -(712 - CY) * S, CUP_Z);
+	ink.position.set(0, CUP_Y - CUP_S * (712 - CY) * S, CUP_Z);
 	const br = brushParts(detail);
 	br.handle.material = PM({ color: 0x0f1020, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03 }, 0.8);
 	br.ferrule.material = gold();
 	br.tuft.material = PM({ color: 0x2a1d14, roughness: 0.45, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color(0xb08a62) }, 0.7);
-	[head, cup, ink, br.handle, br.ferrule, br.tuft].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
+	[...lion, cup, ink, br.handle, br.ferrule, br.tuft].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
 
 	/*
 		The bowl is a clear shell: it adds its reflections on top of what is inside and darkens nothing.
@@ -261,21 +384,22 @@ export function buildSculpture(headGeometry, detail = 1, env = null) {
 	const bowl = new THREE.Mesh(bowlGeometry(seg), shell);
 	bowl.renderOrder = 10;
 
-	group.add(head, cup, ink, br.grp, bowl);
+	group.add(...lion, cup, ink, br.grp, bowl);
 
 	const target = new V3(0, -0.1, 0);
 	const lights = [
 		{ color: 0xfff1dc, intensity: 290, pos: [-6.4, 4.4, 6.4], angle: 0.42 },     // key: warm, front left
 		{ color: 0x9fb4ff, intensity: 360, pos: [6.5, 4.5, -5.5], angle: 0.5 },      // rim: cool, behind right
 		{ color: 0xffd3b5, intensity: 34, pos: [6.5, 0.6, 6], angle: 0.6 }           // fill
-	].map((L) => {
+	].map((L, i) => {
 		const s = new THREE.SpotLight(L.color, L.intensity, 0, L.angle, 0.65, 2);
 		s.position.fromArray(L.pos);
 		s.target.position.copy(target);
 		s.castShadow = true;
-		s.shadow.mapSize.set(detail > 0.8 ? 2048 : 1024, detail > 0.8 ? 2048 : 1024);
+		const size = detail > 0.8 ? (i === 0 ? 4096 : 2048) : 1024;     // the shadows are drawn once, so the key light can afford a large map for the locks of the mane
+		s.shadow.mapSize.set(size, size);
 		s.shadow.camera.near = 2; s.shadow.camera.far = 30;
-		s.shadow.bias = -0.0002; s.shadow.normalBias = 0.03;
+		s.shadow.bias = -0.0002; s.shadow.normalBias = size > 1024 ? 0.014 : 0.026;
 		group.add(s, s.target);
 		return s;
 	});

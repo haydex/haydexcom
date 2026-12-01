@@ -15,7 +15,9 @@ Static pages with no build step. To work on them locally, serve the folder (for 
 - `behaviour/portfolio-worlds.js`: the orbit dial, the gallery, the constellations, the globe and the signal rings.
 - `behaviour/portfolio-land.js`: the land mask for the globe (Natural Earth, public domain).
 - `presentation/portfolio.css`: type, colour and layout.
-- `models/haydex-head.bin`: the sculpted head.
+- `models/haydex-head.glb`: the sculpted lion's head, 400,000 triangles, as meshopt-compressed glTF. `models/haydex-head-lite.glb` is the 150,000-triangle version that phones and slower machines load.
+
+The lion on the home page wears its living finish: natural fur colours, amber eyes and whiskers. For the white porcelain finish with gold eyes, add `data-look="porcelain"` to `<canvas id="space">` in `index.html` (or `?look=porcelain` to the address to try it).
 
 three.js is loaded from jsDelivr through an import map. There are two quality tiers, chosen automatically (phones and slower machines get the lighter one). Add `?q=low` or `?q=high` to the address to force one.
 
@@ -39,9 +41,16 @@ All of its content lives in `app/data.js`. Add a project by adding an entry to `
 
 ## 3D logo sculpture
 
-`glass/` shows the HAYDEX logo as a real sculpture you can turn in real time (three.js, loaded from jsDelivr). The circle of the logo is a round glass bowl, open at the top. Inside it is a sculpted head with closed eyes, a nose, lips, a chin and ears. A cup of ink is set into the top of the head, and a round paintbrush with a lacquered handle, a metal ferrule and a tuft of hair stands in the cup. The head is in `glass/haydex-sculpt.glb` (meshopt-compressed); the bowl, cup and brush are built in code.
+`glass/` shows the HAYDEX logo as a real sculpture you can turn in real time (three.js, loaded from jsDelivr). The circle of the logo is a round glass bowl, open at the top. Inside it is a lion's head: a broad muzzle with whisker pits, carved eyes under a heavy brow, round ears, and a full mane of separate locks, each made of strands. A cup of ink sits on the head between the ears, and a round paintbrush with a lacquered handle, a metal ferrule and a tuft of hair stands in the cup. The lion is in `glass/haydex-sculpt.glb` (2 million triangles, meshopt-compressed); the bowl, cup, brush and whiskers are built in code.
 
+- Every vertex of the lion carries its true normal and three baked values: how open that point is to the sky (ambient occlusion from 64 rays), which way its hair runs, and its natural tone. The materials use them, so creases stay dark under any light, highlights stretch across the hair, and glazes and patinas gather where the surface is closed in.
 - Three spot lights (key, rim, fill) cast soft shadows on a studio sweep. Drag their glowing orbs to move them, and change colour, brightness and softness per light.
-- Material looks: porcelain and gold, glass, ink ceramic, bronze and studio clay. The glass bowl can be switched off.
+- Material looks: living lion (natural fur colours, amber eyes and whiskers), porcelain and gold, glass, ink ceramic, bronze and studio clay. The glass bowl can be switched off.
 - **Ray-traced** switches to a progressive GPU path tracer (three-gpu-pathtracer) with true refraction through the bowl, soft area light and bounce light.
 - **Render 4K still** saves a 3840×2160 image (128 samples when ray-traced).
+- The picture is composed in the room above the controls, so the whole sculpture stays in view at any window size. Phones and tablets load the 400,000-triangle model from `models/`.
+- A copy of the page for a host that cannot serve `.glb` files can carry the models as base64 text: the 400,000-triangle one inside a `<script type="application/octet-stream" id="model-data">` block, and the full one in a text file named by that block's `data-full` attribute.
+
+### Rebuilding the lion
+
+The lion is an original sculpt, written as code. `tools/lion/lion.c` describes the face and the body of the mane as a signed distance field, `mane.py` grows the locks along the flow of the hair, `mesh.py` turns the field into triangles and bakes the data on the vertices, and `pack.py` writes the compressed models. `tools/lion/build.sh` runs all of it and replaces the three `.glb` files. It needs gcc, Python 3 with numpy, scipy and scikit-image, and gltfpack; the script's header has the details.

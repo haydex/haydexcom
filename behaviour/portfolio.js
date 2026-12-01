@@ -29,7 +29,8 @@ start().catch((err) => {
 
 async function start() {
 	if (!D || !PAGE || !canvas) throw new Error("page data missing");
-	const q = new URLSearchParams(location.search).get("q");
+	const params = new URLSearchParams(location.search), q = params.get("q");
+	const finish = params.get("look") || canvas.dataset.look || "lion";         // the finish of the sculpture: "lion" (living) or "porcelain"
 	const coarse = matchMedia("(pointer: coarse)").matches, calm = PAGE.calm;
 	const lite = q ? q === "low" : coarse || Math.min(screen.width, screen.height) < 700 || (navigator.hardwareConcurrency || 8) < 4;
 
@@ -51,7 +52,7 @@ async function start() {
 	scene.add(sky, stars.far, stars.dust);
 
 	/* ---------- The places ---------- */
-	const sculpture = buildSculpture(await loadHead("models/haydex-head.bin", "model-data"), lite ? 0.6 : 1, studioEnv(lite ? 512 : 1024));
+	const sculpture = buildSculpture(await loadHead(lite ? "models/haydex-head-lite.glb" : "models/haydex-head.glb", "model-data"), lite ? 0.6 : 1, studioEnv(lite ? 512 : 1024), finish);
 	scene.add(sculpture.group);
 	const orbits = makeOrbits(D.experience, PAGE.now);
 	scene.add(orbits.group);

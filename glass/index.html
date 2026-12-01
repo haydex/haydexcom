@@ -106,7 +106,7 @@ input[type=range] { width: 100%; accent-color: var(--pen); margin: 0; }
 </script>
 </head>
 <body>
-<canvas id="stage" aria-label="3D sculpture of the HAYDEX logo: a sculpted head inside a round glass bowl, with a cup of ink set in the top of the head and a paintbrush standing in it. Drag to turn it, drag the glowing orbs to move the lights."></canvas>
+<canvas id="stage" aria-label="3D sculpture of the HAYDEX logo: a lion's head with a full mane inside a round glass bowl, with a cup of ink set on its head between the ears and a paintbrush standing in it. Drag to turn it, drag the glowing orbs to move the lights."></canvas>
 <div class="loading" id="loading">Setting up the studio…</div>
 
 <header class="title">
@@ -132,7 +132,8 @@ input[type=range] { width: 100%; accent-color: var(--pen); margin: 0; }
 	</div>
 	<div class="row collapsible" role="group" aria-label="Material">
 		<span class="label">Material</span>
-		<button class="chip" type="button" data-look="porcelain" aria-pressed="true">Porcelain &amp; gold</button>
+		<button class="chip" type="button" data-look="lion" aria-pressed="true">Living lion</button>
+		<button class="chip" type="button" data-look="porcelain">Porcelain &amp; gold</button>
 		<button class="chip" type="button" data-look="glass">Glass</button>
 		<button class="chip" type="button" data-look="ink">Ink ceramic</button>
 		<button class="chip" type="button" data-look="bronze">Bronze</button>
@@ -147,13 +148,14 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
-const MODEL_URL = document.currentScript?.dataset.model || "haydex-sculpt.glb";
+// Two million triangles on a computer; phones and tablets get the same lion at 400,000, which is the portfolio's copy.
+const HANDHELD = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 700;
+const MODEL_URL = HANDHELD ? "../models/haydex-head.glb" : "haydex-sculpt.glb";
 const S = 0.0021442495126705653, CX = 888, CY = 1026;          // logo pixels -> scene units
 const P = (x, y) => new THREE.Vector2((x - CX) * S, -(y - CY) * S);
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -174,6 +176,7 @@ renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;                      // two million triangles: redraw the shadows only when a light or the sculpture moves
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0d14);
@@ -253,6 +256,7 @@ const parts = {};
 const V2 = (x, y) => new THREE.Vector2(x, y);
 const BOWL_Y = -0.25, BOWL_R = 1.74, BOWL_T = 0.05, OPEN = THREE.MathUtils.degToRad(43), FLOOR_Y = -2.02;
 const CUP_Z = -0.07, SHIFT_X = -(930 - CX) * S;       // the cup and brush are centred on the head
+const CUP_S = 0.66, CUP_Y = 0.07 - CUP_S * 0.047;     // the logo's cup at two-thirds size, its foot set down between the lion's ears
 
 // The round glass bowl: the circle of the logo, open at the top where the circle has its gap
 function fishbowl() {
@@ -275,7 +279,7 @@ function fishbowl() {
 parts.fishbowl = fishbowl();
 sculpture.add(parts.fishbowl);
 
-// The cup set into the top of the head: turned on a lathe from the logo's own silhouette, hollow with a rolled lip
+// The cup on the lion's head: turned on a lathe from the logo's own silhouette, hollow with a rolled lip
 function cup() {
 	const outer = [[0, 1004], [100, 1001], [200, 988], [282, 962], [338, 925], [375, 870], [394, 800], [398, 730], [404, 696], [434, 670], [462, 642], [471, 608], [462, 580], [440, 568]];
 	const inner = [[418, 574], [404, 598], [390, 650], [376, 730], [366, 800], [346, 862], [300, 912], [220, 942], [110, 955], [0, 958]];
@@ -285,16 +289,17 @@ function cup() {
 	const g = new THREE.LatheGeometry(pts, 256);
 	g.computeVertexNormals();
 	const m = new THREE.Mesh(g);
-	m.position.z = CUP_Z;
+	m.scale.setScalar(CUP_S);
+	m.position.set(0, CUP_Y, CUP_Z);
 	return m;
 }
 parts.cup = cup();
 sculpture.add(parts.cup);
 
 // Ink in the cup
-parts.ink = new THREE.Mesh(new THREE.CircleGeometry(382 * S, 128));
+parts.ink = new THREE.Mesh(new THREE.CircleGeometry(382 * S * CUP_S, 128));
 parts.ink.rotation.x = -Math.PI / 2;
-parts.ink.position.set(0, -(712 - CY) * S, CUP_Z);
+parts.ink.position.set(0, CUP_Y - CUP_S * (712 - CY) * S, CUP_Z);
 sculpture.add(parts.ink);
 
 // Paintbrush: a lacquered handle standing in the cup, a metal ferrule, and a round tuft of hair that swells and comes to a curled point
@@ -357,24 +362,159 @@ sculpture.add(brush());
 
 /* ---------- Materials ---------- */
 const PM = (o) => new THREE.MeshPhysicalMaterial(o);
-const glass = (tint = 0xffffff, dist = 2.0) => PM({
+const glass = (tint = 0xffffff, dist = 2.0, more = {}) => PM(Object.assign({
 	color: 0xffffff, metalness: 0, roughness: 0.02, transmission: 1, thickness: 1.0, ior: 1.52, dispersion: 2,
 	attenuationColor: new THREE.Color(tint), attenuationDistance: dist, clearcoat: 1, clearcoatRoughness: 0.02, specularIntensity: 1
-});
+}, more));
 // The outer bowl. In the real-time view it is drawn as a clear shell that keeps its reflections at full strength,
 // so the head inside always shows. The ray tracer swaps in true refracting glass.
-const bowlShell = PM({ color: 0x000000, metalness: 0, roughness: 0.03, ior: 1.5, clearcoat: 0, envMapIntensity: 0.9,
+const bowlShell = PM({ color: 0x000000, metalness: 0, roughness: 0.03, ior: 1.5, clearcoat: 0, envMapIntensity: 0.55,
 	transparent: true, opacity: 0.06, premultipliedAlpha: true, side: THREE.DoubleSide, depthWrite: false });
-bowlShell.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <premultiplied_alpha_fragment>", ""); };
-bowlShell.customProgramCacheKey = () => "bowl-shell";
+// Its reflections are held back where the glass faces the camera and left at full strength toward the rim, as on a real
+// bowl seen in a studio: the lion stays crisp and the glass still has an edge.
+bowlShell.onBeforeCompile = (sh) => {
+	sh.fragmentShader = sh.fragmentShader
+		.replace("#include <premultiplied_alpha_fragment>", "")
+		.replace("#include <opaque_fragment>", "float rimK = 1.0 - abs( dot( normalize( normal ), normalize( vViewPosition ) ) );\n\toutgoingLight = min( outgoingLight * mix( 0.26, 1.0, smoothstep( 0.25, 0.8, rimK ) ), vec3( 3.0 ) );\n\t#include <opaque_fragment>");
+};
+bowlShell.customProgramCacheKey = () => "bowl-shell-2";
 const bowlGlass = PM({ color: 0xffffff, metalness: 0, roughness: 0, transmission: 1, ior: 1.5, thickness: BOWL_T, attenuationColor: new THREE.Color(0xeaf2ff), attenuationDistance: 6 });
 parts.fishbowl.material = bowlShell;
 parts.fishbowl.castShadow = false; parts.fishbowl.receiveShadow = false;
 
+/* ---------- Whiskers ---------- */
+// Fine hairs from the same rows of pits that are carved into the lip of the model. Only the living lion wears them.
+function whiskerGeometry() {
+	const FU = 0.8, T = [0, -0.272, -0.1], C = [0.27, -0.84, 1.46], R = [0.3, 0.24, 0.3];      // face units to scene units, and the pad of the upper lip
+	const ROWS = [22, 5, -12, -29], COLS = [5, 6, 6, 5], rad = Math.PI / 180, SEG = 24, RING = 6;
+	let seed = 20261201;
+	const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+	const pos = [], idx = [], centre = new THREE.Vector3(0, -0.25, 0), V = () => new THREE.Vector3();
+	const a = V(), b = V(), c = V(), p = V(), tan = V(), n1 = V(), n2 = V(), q = V();
+	for (let r = 0; r < 4; r++) for (let k = 0; k < COLS[r]; k++) {
+		const th = (10 + 13 * k + (r & 1 ? 6 : 0)) * rad, ph = (ROWS[r] - 0.8 * k) * rad;
+		const d = V().set(Math.sin(th) * Math.cos(ph), Math.sin(ph), Math.cos(th) * Math.cos(ph));
+		const out = V().set(d.x / R[0], d.y / R[1], d.z / R[2]).normalize();                // which way the lip faces at this pit
+		const len = (0.13 + 0.2 * (k / 5) + 0.08 * rnd()) * (r === 0 ? 0.6 : r === 3 ? 0.8 : 1);   // longest in the middle rows and toward the cheek
+		const droop = [-0.12, 0, 0.12, 0.22][r] + 0.22 * rnd(), sweep = 0.1 + 0.35 * rnd(), thick = 0.0021 + 0.001 * (len / 0.41);   // the top row lifts, the bottom row hangs
+		for (const sx of [1, -1]) {
+			a.set(T[0] + FU * (C[0] + R[0] * d.x), T[1] + FU * (C[1] + R[1] * d.y), T[2] + FU * (C[2] + R[2] * d.z)).addScaledVector(out, -0.012);
+			b.copy(a).addScaledVector(out, len * 0.42).add(q.set(len * 0.16, 0, 0));
+			c.copy(a).addScaledVector(out, len * 0.3).add(q.set(len * 0.85, -len * droop, -len * sweep));
+			a.x *= sx; b.x *= sx; c.x *= sx;
+			const base = pos.length / 3;
+			for (let i = 0; i <= SEG; i++) {
+				const t = i / SEG, u = 1 - t;
+				p.set(0, 0, 0).addScaledVector(a, u * u).addScaledVector(b, 2 * u * t).addScaledVector(c, t * t);
+				q.copy(p).sub(centre);
+				if (q.length() > 1.63) p.copy(centre).addScaledVector(q.normalize(), 1.63);     // nothing passes through the glass
+				tan.copy(b).sub(a).multiplyScalar(u).addScaledVector(q.copy(c).sub(b), t).normalize();
+				n1.set(0, 1, 0).cross(tan).normalize(); n2.copy(tan).cross(n1);
+				const rr = thick * Math.pow(1 - t, 0.8) + 0.0005;
+				for (let j = 0; j < RING; j++) {
+					const an = j / RING * Math.PI * 2, cs = Math.cos(an) * rr, sn = Math.sin(an) * rr;
+					pos.push(p.x + n1.x * cs + n2.x * sn, p.y + n1.y * cs + n2.y * sn, p.z + n1.z * cs + n2.z * sn);
+				}
+			}
+			for (let i = 0; i < SEG; i++) for (let j = 0; j < RING; j++) {
+				const i0 = base + i * RING + j, i1 = base + i * RING + (j + 1) % RING;
+				idx.push(i0, i1, i0 + RING, i1, i1 + RING, i0 + RING);
+			}
+		}
+	}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+	g.setIndex(idx);
+	g.computeVertexNormals();
+	return g;
+}
+parts.whiskers = new THREE.Mesh(whiskerGeometry());        // shown only in the living look; otherwise shrunk to a speck inside the head,
+sculpture.add(parts.whiskers);                              // which the ray tracer can follow without rebuilding its scene
+
 const gold = () => PM({ color: 0xf0c36a, metalness: 1, roughness: 0.16 });
+
+/* The lion carries baked data on every vertex: which way its hair runs, how open to the sky that point is, and its natural colour.
+   This teaches the standard physical material to use it. Ambient light and reflections fade inside the creases, direct light is
+   held back a little in the deepest ones (finer than a shadow map can resolve), highlights stretch across the hair, and glazes
+   and patinas gather where the surface is closed in. */
+function lionMaterial(params, fx = {}) {
+	if (fx.aniso) params.anisotropy = 1;                 // switches the anisotropic highlight on; its direction and strength come from the hair
+	const m = new THREE.MeshPhysicalMaterial(params);
+	const u = {
+		lionAO: { value: fx.ao ?? 1 }, lionCavity: { value: fx.cavity ?? 0.4 }, lionAniso: { value: fx.aniso ?? 0 },
+		lionTint: { value: new THREE.Color(fx.tint ?? 0x000000) }, lionTintAmount: { value: fx.tintAmount ?? 0 },
+		lionRough: { value: fx.rough ?? 0 }, lionDemetal: { value: fx.demetal ?? 0 }
+	};
+	m.userData.lion = u;
+	m.onBeforeCompile = (sh) => {
+		Object.assign(sh.uniforms, u);
+		sh.vertexShader = sh.vertexShader
+			.replace("#include <common>", "#include <common>\nattribute vec4 lion;\nvarying vec4 vLion;")
+			.replace("#include <begin_vertex>", "#include <begin_vertex>\n\tvLion = vec4( mat3( modelViewMatrix ) * ( lion.rgb * ( 255.0 / 31.0 ) * 2.0 - 1.0 ), lion.a * ( 255.0 / 63.0 ) );");
+		sh.fragmentShader = sh.fragmentShader
+			.replace("#include <common>", "#include <common>\nvarying vec4 vLion;\nuniform float lionAO, lionCavity, lionAniso, lionTintAmount, lionRough, lionDemetal;\nuniform vec3 lionTint;")
+			.replace("#include <color_fragment>", `#include <color_fragment>
+	float lionOpen = clamp( vLion.w, 0.0, 1.0 );
+	float lionCrease = 1.0 - smoothstep( 0.12, 0.72, lionOpen );
+	diffuseColor.rgb = mix( diffuseColor.rgb, lionTint, lionCrease * lionTintAmount );`)
+			.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n\troughnessFactor = min( 1.0, roughnessFactor + lionCrease * lionRough );")
+			.replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n\tmetalnessFactor *= 1.0 - lionCrease * lionDemetal;")
+			.replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>
+	#ifdef USE_ANISOTROPY
+	{
+		vec3 lionHair = vLion.xyz - normal * dot( vLion.xyz, normal );
+		float lionLen = length( lionHair );
+		if ( lionLen > 0.05 ) {
+			lionHair /= lionLen;
+			material.anisotropy = clamp( lionAniso * smoothstep( 0.1, 0.6, lionLen ), 0.0, 0.95 );
+		} else {
+			lionHair = normalize( cross( normal, abs( normal.y ) < 0.99 ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 ) ) );
+			material.anisotropy = 0.0;
+		}
+		material.alphaT = mix( pow2( material.roughness ), 1.0, pow2( material.anisotropy ) );
+		material.anisotropyB = lionHair;                      // smooth along the hair
+		material.anisotropyT = cross( normal, lionHair );     // rough across it, so the highlight runs across the strands
+	}
+	#endif`)
+			.replace("#include <aomap_fragment>", `#include <aomap_fragment>
+	{
+		float lionShade = mix( 1.0, lionOpen, lionAO );
+		reflectedLight.indirectDiffuse *= lionShade;
+		#if defined( USE_CLEARCOAT )
+			clearcoatSpecularIndirect *= lionShade;
+		#endif
+		#if defined( USE_SHEEN )
+			sheenSpecularIndirect *= lionShade;
+		#endif
+		#if defined( USE_ENVMAP ) && defined( STANDARD )
+			reflectedLight.indirectSpecular *= computeSpecularOcclusion( saturate( dot( geometryNormal, geometryViewDir ) ), lionShade, material.roughness );
+		#endif
+		float lionDirect = mix( 1.0, smoothstep( 0.0, 0.5, lionOpen ), lionCavity );
+		reflectedLight.directDiffuse *= lionDirect;
+		reflectedLight.directSpecular *= lionDirect;
+	}`);
+	};
+	m.customProgramCacheKey = () => "lion";
+	return m;
+}
 const LOOKS = {
 	porcelain: () => ({
-		head: PM({ color: 0xefebe4, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.25, sheen: 0.25, sheenColor: new THREE.Color(0xffffff) }),
+		head: lionMaterial({ color: 0xefebe4, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.22, sheen: 0.25, sheenColor: new THREE.Color(0xffffff) },
+			{ tint: 0x8f9aa6, tintAmount: 0.45, rough: 0.12 }),          // the glaze pools a little cooler and darker in the creases
+		eyes: PM({ color: 0xf0c36a, metalness: 1, roughness: 0.1 }),
+		base: lionMaterial({ color: 0xefebe4, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.22 }, { cavity: 0.2 }),
+		cup: gold(),
+		ink: PM({ color: 0x0b1560, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02 }),
+		handle: PM({ color: 0x0f1020, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03 }),
+		ferrule: gold(),
+		bristles: PM({ color: 0x2a1d14, roughness: 0.45, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color(0xb08a62) })
+	}),
+	lion: () => ({
+		head: lionMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.6, sheen: 0.3, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xf2ddb8) },
+			{ cavity: 0.65, aniso: 0.75 }),
+		eyes: PM({ color: 0xffffff, vertexColors: true, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03 }),
+		whiskers: PM({ color: 0xf3eee2, roughness: 0.38, sheen: 0.4, sheenColor: new THREE.Color(0xffffff) }),
+		base: lionMaterial({ color: 0x23262e, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.3 }, { cavity: 0.2 }),
 		cup: gold(),
 		ink: PM({ color: 0x0b1560, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02 }),
 		handle: PM({ color: 0x0f1020, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03 }),
@@ -382,12 +522,16 @@ const LOOKS = {
 		bristles: PM({ color: 0x2a1d14, roughness: 0.45, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color(0xb08a62) })
 	}),
 	glass: () => ({
-		head: glass(0xdfe8ff, 1.6), cup: glass(0xbfd0ff, 0.9),
+		// the lion is cast thinner and clearer than the rest, and takes more of the studio's reflections, so its carving reads through the glass
+		head: glass(0xdfe8ff, 4, { thickness: 0.35, envMapIntensity: 2.4 }), eyes: glass(0xffc46b, 0.5), base: glass(0xdfe8ff, 4, { thickness: 0.35, envMapIntensity: 2.4 }),
+		cup: glass(0xbfd0ff, 0.9),
 		ink: PM({ color: 0x1a2fc4, roughness: 0.04, clearcoat: 1 }),
 		handle: glass(0x9fb0ff, 0.6), ferrule: PM({ color: 0xe9d2a0, metalness: 1, roughness: 0.12 }), bristles: glass(0xdfe6ff, 0.8)
 	}),
 	ink: () => ({
-		head: PM({ color: 0x24339e, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.08 }),
+		head: lionMaterial({ color: 0x2a3cb4, roughness: 0.26, clearcoat: 0.9, clearcoatRoughness: 0.08 }, { tint: 0x070c3a, tintAmount: 0.8, rough: 0.1 }),
+		eyes: PM({ color: 0xf0c36a, metalness: 1, roughness: 0.1 }),
+		base: lionMaterial({ color: 0x2a3cb4, roughness: 0.26, clearcoat: 0.9, clearcoatRoughness: 0.08 }, { cavity: 0.2 }),
 		cup: PM({ color: 0xf4f2ee, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.04 }),
 		ink: PM({ color: 0x05070f, roughness: 0.04, clearcoat: 1 }),
 		handle: PM({ color: 0xf4efe6, roughness: 0.25, clearcoat: 1 }),
@@ -396,29 +540,34 @@ const LOOKS = {
 	}),
 	bronze: () => {
 		const br = PM({ color: 0xc98d55, metalness: 1, roughness: 0.3 });
-		return { head: br, cup: PM({ color: 0xd9a066, metalness: 1, roughness: 0.14 }), ferrule: br,
+		// polished where it stands proud, with a dark green patina left in the creases
+		const cast = () => lionMaterial({ color: 0xcf9358, metalness: 1, roughness: 0.27 }, { tint: 0x1d3a30, tintAmount: 0.9, rough: 0.4, demetal: 0.85, cavity: 0.5 });
+		return { head: cast(), eyes: PM({ color: 0xe2ab6a, metalness: 1, roughness: 0.1 }), base: cast(), cup: PM({ color: 0xd9a066, metalness: 1, roughness: 0.14 }), ferrule: br,
 			ink: PM({ color: 0x14100c, roughness: 0.05, clearcoat: 1 }),
 			bristles: PM({ color: 0x3a2a1c, metalness: 0.6, roughness: 0.45 }),
 			handle: PM({ color: 0x2a1c12, metalness: 0.4, roughness: 0.3, clearcoat: 1 }) };
 	},
 	clay: () => {
 		const c = PM({ color: 0xd8d4cc, roughness: 0.85 });
-		return { head: c, cup: c, ink: c, bristles: c, handle: c, ferrule: c };
+		const lc = () => lionMaterial({ color: 0xd8d4cc, roughness: 0.85 }, { tint: 0x8d8880, tintAmount: 0.35, cavity: 0.5 });
+		return { head: lc(), eyes: lc(), base: lc(), cup: c, ink: c, bristles: c, handle: c, ferrule: c };
 	}
 };
-let look = "porcelain";
+let look = "lion";
 function applyLook(name) {
 	look = name;
 	const m = LOOKS[name]();
 	const set = (obj, mat) => obj && obj.traverse((o) => { if (o.isMesh) { o.material = mat; const isGlass = mat.transmission > 0; o.castShadow = !isGlass; o.receiveShadow = !isGlass; } });
-	["head", "cup", "ink", "handle", "ferrule", "bristles"].forEach((k) => set(parts[k], m[k]));
+	["head", "eyes", "base", "cup", "ink", "handle", "ferrule", "bristles"].forEach((k) => set(parts[k], m[k]));
+	if (m.whiskers) set(parts.whiskers, m.whiskers);
+	parts.whiskers.scale.setScalar(m.whiskers ? 1 : 1e-4);
 	document.querySelectorAll("[data-look]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.look === name)));
 	invalidate(true);
 }
 
 /* ---------- Lights you can move ---------- */
 const target = new THREE.Vector3(0, -0.1, 0);      // where the lights aim
-const VIEW = new THREE.Vector3(0, -0.5, 0);        // where the camera looks: a little low, so the sculpture sits above the controls
+const VIEW = new THREE.Vector3(0, -0.1, 0);        // where the camera looks: the middle of the sculpture, between the floor and the tip of the brush
 const LIGHTS = [
 	{ id: "key", name: "Key", color: "#fff1dc", intensity: 300, pos: [-5.8, 4.6, 7.2], angle: 0.42 },
 	{ id: "rim", name: "Rim", color: "#9fb4ff", intensity: 340, pos: [6.5, 4.5, -5.5], angle: 0.5 },
@@ -431,9 +580,9 @@ LIGHTS.forEach((L) => {
 	s.position.fromArray(L.pos);
 	s.target.position.copy(target);
 	s.castShadow = true;
-	s.shadow.mapSize.set(2048, 2048);
-	s.shadow.camera.near = 2; s.shadow.camera.far = 30;
-	s.shadow.bias = -0.0002; s.shadow.normalBias = 0.03;
+	s.shadow.mapSize.set(L.id === "fill" ? 2048 : 4096, L.id === "fill" ? 2048 : 4096);
+	s.shadow.camera.near = 1; s.shadow.camera.far = 26;
+	s.shadow.bias = -0.0003; s.shadow.normalBias = 0.008;       // tight enough for one lock of the mane to shade the next
 	s.radius = 0.35;                                // soft area for the ray tracer
 	scene.add(s, s.target);
 	const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(L.color).multiplyScalar(1.6), toneMapped: false }));
@@ -478,7 +627,7 @@ controls.enableDamping = true; controls.dampingFactor = 0.07;
 controls.target.copy(VIEW);
 controls.minDistance = 4; controls.maxDistance = 18;
 controls.maxPolarAngle = Math.PI * 0.53;
-controls.addEventListener("change", () => invalidate());
+controls.addEventListener("change", () => invalidate(false, true));
 controls.addEventListener("start", () => canvas.classList.add("is-grabbing"));
 controls.addEventListener("end", () => canvas.classList.remove("is-grabbing"));
 
@@ -576,6 +725,10 @@ async function setTracing(on) {
 		tracerLoading = false;
 		btn("rt").textContent = "Ray-traced";
 	}
+	if (on) {                                                    // building the tracer's scene holds the page for a few seconds, so say so first
+		statusEl.textContent = "Preparing the scene for ray tracing. This takes a few seconds…";
+		await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 40)));
+	}
 	tracing = on;
 	btn("rt").setAttribute("aria-pressed", String(on));
 	handleGroup.visible = !on || handlesOn;
@@ -587,17 +740,29 @@ btn("rt").addEventListener("click", () => setTracing(!tracing));
 
 /* ---------- Loop ---------- */
 let dirty = true, sceneDirty = false;
-function invalidate(structural) { dirty = true; if (structural) sceneDirty = true; }
+function invalidate(structural, cameraOnly) { dirty = true; if (structural) sceneDirty = true; if (!cameraOnly) renderer.shadowMap.needsUpdate = true; }
+/* The controls cover the bottom of the window, so the picture is composed in the room above them. The lens is chosen
+   so that the whole sculpture, from the floor to the tip of the brush, fits that room at the home distance, and the
+   centre of the view moves up to the middle of it. */
+const FIT_W = 3.9, FIT_H = 4.5, HOME_DIST = HOME.distanceTo(VIEW);
+function frameView() {
+	const w = innerWidth, h = innerHeight;
+	const room = Math.min(h, Math.max(h * 0.45, dock.getBoundingClientRect().top - 8));
+	const perUnit = Math.min(w / FIT_W, room / FIT_H);                          // pixels to one unit of the scene at the home distance
+	camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(h / (2 * HOME_DIST * perUnit))), 18, 70);
+	camera.setViewOffset(w, h, 0, Math.round((h - room) / 2), w, h);             // this also rebuilds the projection
+}
 function resize() {
 	const w = innerWidth, h = innerHeight;
 	renderer.setSize(w, h, false);
 	composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
 	camera.aspect = w / h;
-	camera.fov = camera.aspect < 0.8 ? 44 : 32;
-	camera.updateProjectionMatrix();
+	frameView();
 	invalidate(true);
 }
 addEventListener("resize", resize);
+// the controls change height when they open, close or wrap; only the camera needs to follow
+new ResizeObserver(() => { if (!capturing) { frameView(); invalidate(false, true); } }).observe(dock);
 
 const clock = new THREE.Clock();
 function frame() {
@@ -643,6 +808,7 @@ btn("capture").addEventListener("click", () => {
 	};
 	setTimeout(() => {
 		renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+		camera.clearViewOffset();                                  // a still has no controls over it, so the sculpture goes back to the middle
 		camera.aspect = W / H; camera.fov = 32; camera.updateProjectionMatrix();
 		if (tracing && tracer) {
 			tracer.renderScale = 1;
@@ -661,40 +827,94 @@ btn("capture").addEventListener("click", () => {
 	}, 30);
 });
 
-/* ---------- Load the sculpted head ---------- */
+/* ---------- Load the sculpted lion ---------- */
+// The natural colours of a lion, from the tone baked on each vertex: black, dark brown, rust, tawny, pale tawny, cream.
+const RAMP = [[0, 0x080605], [0.1, 0x1a110c], [0.24, 0x3a2616], [0.42, 0x6b4622], [0.58, 0x9a6f3a], [0.7, 0xbd9560], [0.84, 0xd9c097], [1, 0xf3ead6]]
+	.map(([t, hex]) => [t, new THREE.Color(hex)]);                 // THREE.Color turns sRGB hex into linear light
+const EYE_RAMP = [[0, 0x050302], [0.12, 0x140a04], [0.4, 0x8a4a0c], [0.62, 0xd08a14], [0.8, 0xf0b63a], [1, 0xffd978]].map(([t, hex]) => [t, new THREE.Color(hex)]);
+function rampColours(tone, ramp) {
+	const out = new Float32Array(tone.count * 3);
+	for (let i = 0; i < tone.count; i++) {
+		const t = tone.getX(i);
+		let k = 1;
+		while (k < ramp.length - 1 && ramp[k][0] < t) k++;
+		const [t0, a] = ramp[k - 1], [t1, b] = ramp[k], f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+		out[i * 3] = a.r + (b.r - a.r) * f; out[i * 3 + 1] = a.g + (b.g - a.g) * f; out[i * 3 + 2] = a.b + (b.b - a.b) * f;
+	}
+	return new THREE.BufferAttribute(out, 3);
+}
+let lighter = false;                                           // set when a computer had to fall back to the lighter copy of the lion
 const onModel = (gltf) => {
-	// bake the compressed model into plain positions at true size, then compute smooth normals
-	const head = new THREE.Group();
+	// The file holds three parts: head (face and mane), eyes and base. Positions are unpacked at true size, normals are computed
+	// here, and the two baked colour sets become the "lion" attribute (hair direction, openness) and the natural colours.
 	gltf.scene.updateMatrixWorld(true);
-	gltf.scene.traverse((o) => {
-		if (!o.isMesh) return;
+	const found = [];
+	gltf.scene.traverse((o) => { if (o.isMesh) found.push(o); });
+	found.forEach((o) => {
+		const name = ["head", "eyes", "base"].find((n) => o.name === n || (o.parent && o.parent.name === n)) || "head";
 		const src = o.geometry.attributes.position, pos = new Float32Array(src.count * 3), v = new THREE.Vector3();
 		for (let i = 0; i < src.count; i++) { v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; }
-		let g = new THREE.BufferGeometry();
+		const g = new THREE.BufferGeometry();
 		g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-		g.setIndex(Array.from(o.geometry.index.array));
-		g = mergeVertices(g, 1e-6);
-		g.computeVertexNormals();
-		head.add(new THREE.Mesh(g));
+		g.setIndex(o.geometry.index);
+		const stored = o.geometry.attributes.normal;
+		if (stored) {                                                 // the true normals of the sculpt, so the shading stays smooth however close the camera comes
+			const nrm = new Float32Array(src.count * 3), nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+			for (let i = 0; i < src.count; i++) { v.fromBufferAttribute(stored, i).applyMatrix3(nm).normalize(); nrm[i * 3] = v.x; nrm[i * 3 + 1] = v.y; nrm[i * 3 + 2] = v.z; }
+			g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+		} else g.computeVertexNormals();
+		g.setAttribute("lion", o.geometry.attributes.color);
+		g.setAttribute("color", rampColours(o.geometry.attributes.color_1, name === "eyes" ? EYE_RAMP : RAMP));
+		parts[name] = new THREE.Mesh(g);
+		sculpture.add(parts[name]);
 	});
-	parts.head = head;
-	sculpture.add(head);
-	applyLook("porcelain");
+	applyLook(look);
 	resize();
 	let tris = 0;
 	sculpture.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
-	statusEl.innerHTML = "<b>" + Math.round(tris).toLocaleString() + "</b> triangles · MSAA 8× · soft shadows";
+	statusEl.innerHTML = "<b>" + Math.round(tris).toLocaleString() + "</b> triangles · MSAA 8× · soft shadows · baked ambient light" + (lighter ? " · lighter model: the full one did not arrive" : "");
 	document.getElementById("loading").classList.add("is-done");
 	window.__haydex = { renderer, scene, camera, composer, controls, sculpture, parts, applyLook, setTracing, LIGHTS, get tracer() { return tracer; }, ready: true };
 	requestAnimationFrame(frame);
 };
 const onModelError = (err) => { statusEl.textContent = "Couldn't load the sculpture model."; console.error(err); };
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const loading = document.getElementById("loading");
+const progress = (got, total) => { loading.textContent = "Bringing in the lion… " + (total ? Math.min(100, Math.round(100 * got / total)) + "%" : (got / 1048576).toFixed(1) + " MB"); };
+const decode64 = (text) => {
+	const bin = atob(text.replace(/\s+/g, "")), bytes = new Uint8Array(bin.length);
+	for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+	return bytes.buffer;
+};
+/* A copy of this page that is published as a single file cannot fetch a .glb, so it carries the 400,000-triangle lion
+   inside itself as text, and names a text copy of the full model that sits beside it. Phones and tablets use the copy
+   inside the page, and so does a computer whose download of the full model fails. */
 const embedded = document.getElementById("model-data");
-if (embedded) {
-	try { loader.parse(Uint8Array.from(atob(embedded.textContent.trim()), (c) => c.charCodeAt(0)).buffer, "", onModel, onModelError); } catch (err) { onModelError(err); }
+const fromPage = (why) => {
+	if (why) { console.warn("The full model did not arrive; using the copy inside the page.", why); lighter = true; }
+	try { loader.parse(decode64(embedded.textContent), "", onModel, onModelError); } catch (err) { onModelError(err); }
+};
+async function fromText(url, size) {
+	const res = await fetch(url);
+	if (!res.ok) throw new Error("HTTP " + res.status);
+	if (!res.body || !res.body.getReader) return decode64(await res.text());
+	const reader = res.body.getReader(), utf8 = new TextDecoder(), pieces = [];
+	for (let got = 0; ;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		got += value.length; pieces.push(utf8.decode(value, { stream: true }));
+		progress(got, size);
+	}
+	return decode64(pieces.join(""));
+}
+if (embedded && HANDHELD) fromPage();
+else if (embedded && embedded.dataset.full) {
+	fromText(embedded.dataset.full, +embedded.dataset.fullSize || 0)
+		.then((buffer) => new Promise((done, fail) => loader.parse(buffer, "", done, fail)))
+		.then(onModel, (err) => { if (!parts.head) fromPage(err); else onModelError(err); })
+		.catch(onModelError);
 } else {
-	loader.load(MODEL_URL, onModel, undefined, onModelError);
+	loader.load(MODEL_URL, onModel, (e) => progress(e.loaded, e.total), (err) => { if (embedded && !parts.head) fromPage(err); else onModelError(err); });
 }
 </script>
 </body>
