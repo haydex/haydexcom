@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <!--
 	" The people who are crazy enough to think they can change the world, are the ones who do. "
 	- Apple's Think Different Commercial 1997
@@ -11,20 +11,27 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 	<title>HAYDEX · Hayder the astronaut</title>
 	<meta name="author" content="Hayder">
-	<meta name="description" content="Hello earthlings! My name is Hayder the astronaut. I live in space and work with computers. I am passionate about technology and art, a magical mixture for making magical products that can serve the human race.">
-	<meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)">
-	<meta name="theme-color" content="#0d1018" media="(prefers-color-scheme: dark)">
+	<meta name="description" content="Hello earthlings! I'm Hayder, the astronaut. A senior software engineer with a designer's eye. Travel through my work in 3D: medical imaging software at UAMS, research interfaces for COSMOS, broadcast web design for Al Sharqiya TV, and the road from Baghdad to Little Rock.">
+	<meta name="theme-color" content="#05060d">
 	<meta property="og:title" content="HAYDEX · Hayder the astronaut">
-	<meta property="og:description" content="Designer and front-end engineer. Research UIs for COSMOS, broadcast web design for Al Sharqiya TV, and a lot of sketches.">
-	<meta property="og:image" content="https://www.haydex.com/images/myworld.jpg">
+	<meta property="og:description" content="A senior software engineer with a designer's eye. Travel through the work in 3D.">
+	<meta property="og:image" content="https://www.haydex.com/images/haydex-space.jpg">
 	<meta property="og:type" content="website">
 	<link rel="icon" type="image/png" href="images/haydexfavicon.png?v=10">
 	<link rel="shortcut icon" type="image/x-icon" href="images/haydex.ico?v=10">
 
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@500;700&display=swap">
-	<link rel="stylesheet" href="presentation/index.css?v=4">
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500&display=swap">
+	<link rel="stylesheet" href="presentation/portfolio.css?v=1">
+
+	<script type="importmap">
+	{ "imports": {
+		"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+		"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+	} }
+	</script>
+	<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
 
 	<!-- Google Analytics -->
 	<script async src="https://www.googletagmanager.com/gtag/js?id=G-CG954KMZ1Z"></script>
@@ -39,443 +46,163 @@
 <body>
 <a class="skip" href="#about">Skip to content</a>
 
-<header class="masthead">
-	<div class="wrap masthead__inner">
-		<a class="brand" href="#top" aria-label="HAYDEX, back to top">
-			<span class="brand__mark" aria-hidden="true"></span>
-			<span class="brand__word">HAYDEX</span>
-		</a>
-		<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
-			<span class="nav-toggle__bars" aria-hidden="true"></span>
-			<span class="nav-toggle__label">Menu</span>
-		</button>
-		<nav id="site-nav" class="nav" aria-label="Sections">
-			<a href="#about">About</a>
-			<a href="#work">Work</a>
-			<a href="#education">Education</a>
-			<a href="#tools">Tools</a>
-			<a href="#portfolio">Portfolio</a>
-			<a class="nav__cta" href="#contact">Contact</a>
-		</nav>
-	</div>
+<canvas id="space" aria-hidden="true"></canvas>
+<div class="veil" aria-hidden="true"></div>
+<div class="labels" id="labels" aria-hidden="true"></div>
+<div class="progress" id="progress" aria-hidden="true"></div>
+
+<header class="top">
+	<a class="brand" href="#top" aria-label="HAYDEX, back to the start"><img src="images/haydexlogo.svg" alt="" width="34" height="39" data-asset> HAYDEX</a>
+	<button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+	<nav class="nav" id="nav" aria-label="Chapters">
+		<a href="#about">About</a>
+		<a href="#experience">Experience</a>
+		<a href="#work">Work</a>
+		<a href="#skills">Toolbox</a>
+		<a href="#journey">Journey</a>
+		<a href="#contact">Contact</a>
+	</nav>
 </header>
 
-<main id="top">
+<div class="rail" aria-hidden="true">
+	<ol>
+		<li><a href="#top" tabindex="-1">Start</a></li>
+		<li><a href="#about" tabindex="-1">About</a></li>
+		<li><a href="#experience" tabindex="-1">Experience</a></li>
+		<li><a href="#work" tabindex="-1">Work</a></li>
+		<li><a href="#skills" tabindex="-1">Toolbox</a></li>
+		<li><a href="#journey" tabindex="-1">Journey</a></li>
+		<li><a href="#contact" tabindex="-1">Contact</a></li>
+	</ol>
+</div>
 
-	<!-- HERO -->
-	<section class="hero">
-		<div class="wrap hero__grid">
+<main>
+	<!-- Start -->
+	<section class="hero" id="top">
+		<div class="wrap">
+			<img class="hero__still" src="images/haydex-space.jpg" alt="The HAYDEX logo as a sculpture: a lion's head in a glass bowl, with a cup of ink on its head and a brush." width="1600" height="1000" data-asset>
 			<div class="hero__copy">
-				<p class="eyebrow"><span class="pulse" aria-hidden="true"></span> Transmission from orbit</p>
-				<h1 class="hero__title">Hello earthlings! <span class="hero__title-line">I'm Hayder, the&nbsp;astronaut.</span></h1>
-				<p class="hero__lede">I live in space and work with computers. I'm passionate about technology and art, a magical mixture for making magical products that can serve the human race.</p>
-				<div class="hero__actions">
-					<a class="btn btn--solid" href="#portfolio">See my work</a>
-					<a class="btn btn--ghost" href="#contact">Get in touch</a>
+				<p class="label" id="greeting">Hello earthlings!</p>
+				<h1 id="title">I'm Hayder, <em>the astronaut.</em></h1>
+				<p class="lede" id="lede">I live in space and work with computers. I'm a senior software engineer with a designer's eye, mixing technology and art to make products that serve the human race.</p>
+				<p class="hero__now" id="now">Senior Software Engineer at UAMS, Department of Biomedical Informatics</p>
+				<div class="hero__cta">
+					<a class="btn" href="#work">See the work</a>
+					<a class="link" href="#contact">Say hello</a>
 				</div>
 			</div>
-			<figure class="hero__art sketch">
-				<img src="images/theastronaut.jpg" width="981" height="380" alt="Pen sketch of Hayder flying a small spaceship past the moon and Saturn">
-				<figcaption class="note note--hero">that's me, commuting</figcaption>
-			</figure>
 		</div>
+		<div class="wrap hero__foot" aria-hidden="true">
+			<span class="cue">Scroll to travel</span>
+			<span class="hero__route" id="route"></span>
+		</div>
+	</section>
+
+	<!-- About -->
+	<section class="chapter about" id="about">
 		<div class="wrap">
-			<dl class="facts">
-				<div class="fact"><dt>Now</dt><dd>Head of Design &amp; Development for the web, COSMOS Research Group</dd></div>
-				<div class="fact"><dt>Before</dt><dd>11 years leading web design at Al Sharqiya TV, Dubai Media City</dd></div>
-				<div class="fact"><dt>Study</dt><dd>Computer Science graduate with two Master's degrees</dd></div>
-				<div class="fact"><dt>Base</dt><dd>Little Rock, Arkansas</dd></div>
-			</dl>
-		</div>
-	</section>
-
-	<!-- ABOUT -->
-	<section id="about" class="section">
-		<div class="wrap split">
-			<header class="section__head">
-				<p class="eyebrow">Log 01 · About me</p>
-				<h2 class="section__title">Technology and art, mixed on purpose.</h2>
-			</header>
-			<div class="prose">
-				<p>As a Computer Science graduate and the holder of two Master's degrees, I have spent years studying and experimenting with web technologies. In 2005 I earned excellence for developing a website for my department at Al Nahrain University, and in 2011 I built OASIS, a custom web application for student applications to Iraqi universities, using Object Oriented Programming and database modeling.</p>
-				<p>I then joined a well known TV channel in Dubai Media City, <a href="https://www.alsharqiya.com">Al Sharqiya</a>, as a front-end engineer. I used my academic background to stand out from the competition by designing and building a distinctive website with rich graphical interfaces.</p>
-				<p>I enrolled in the Information Science PhD program at the University of Arkansas at Little Rock, where I work as a graduate assistant with the <a href="http://cosmos.ualr.edu">COSMOS</a> research group. I design and develop the interfaces for two tools that track blogs and videos for malicious behavior: <a href="http://youtubetracker.host.ualr.edu/">YouTube Tracker</a> and <a href="http://blogtrackers.host.ualr.edu/">Blogtrackers</a>. COSMOS is funded by the NSF, the Office of Naval Research, the Air Force Research Lab, the Army Research Office and DARPA.</p>
-				<p>Outside of work I love design, programming, photography, science fiction, time travel, animated movies, cycling and swimming.</p>
+			<div class="panel">
+				<p class="label" data-rv>About</p>
+				<h2 data-rv>Technology and art, <em>a magical mixture.</em></h2>
+				<div id="story" class="panel"></div>
+				<dl class="facts" id="facts" data-rv></dl>
+				<p class="motto" id="motto" data-rv></p>
+				<img class="sketch" src="images/theastronaut-lines.png" alt="A pencil sketch of Hayder as an astronaut, sitting on a flying saucer." width="981" height="380" loading="lazy" data-asset data-rv>
 			</div>
-			<figure class="split__art sketch">
-				<img src="images/study.jpg" width="981" height="523" loading="lazy" alt="Pen sketch of Hayder asleep in mid-air over an open book">
-				<figcaption class="note">research, mostly</figcaption>
-			</figure>
 		</div>
 	</section>
 
-	<!-- WORK -->
-	<section id="work" class="section section--tint">
+	<!-- Experience -->
+	<section class="chapter chapter--steps experience" id="experience">
+		<div class="pin wrap">
+			<div class="panel">
+				<p class="label">Experience</p>
+				<h2>Building for the web <em>since 2008.</em></h2>
+				<p class="intro">Every ring is a role. The angle around the dial is time, from my student years to today.</p>
+				<ol class="cards" id="experience-cards"></ol>
+				<div class="steps" id="experience-steps" role="group" aria-label="Roles"></div>
+			</div>
+		</div>
+	</section>
+
+	<!-- Work -->
+	<section class="chapter chapter--steps work" id="work">
+		<div class="pin wrap">
+			<div class="panel">
+				<p class="label">Work</p>
+				<h2>Selected <em>work.</em></h2>
+				<ol class="cards" id="work-cards"></ol>
+				<div class="steps" id="work-steps" role="group" aria-label="Projects"></div>
+			</div>
+		</div>
+	</section>
+
+	<section class="chapter index" id="everything">
 		<div class="wrap">
-			<header class="section__head section__head--row">
-				<div>
-					<p class="eyebrow">Log 02 · Work</p>
-					<h2 class="section__title">Where I've worked</h2>
-				</div>
-				<figure class="head-art sketch">
-					<img src="images/work.jpg" width="981" height="649" loading="lazy" alt="Pen sketch of Hayder at a desk, coding on a computer showing binary">
-				</figure>
-			</header>
-			<ol class="timeline">
-				<li class="timeline__item timeline__item--current">
-					<p class="timeline__when">2017 – now</p>
-					<div class="timeline__body">
-						<h3>COSMOS Research Group</h3>
-						<p class="timeline__role">Head of Design and Development for the web</p>
-						<p class="timeline__where">Little Rock, Arkansas, United States</p>
-					</div>
-				</li>
-				<li class="timeline__item">
-					<p class="timeline__when">2008 – 2019</p>
-					<div class="timeline__body">
-						<h3>Al Sharqiya TV Channel</h3>
-						<p class="timeline__role">Head of Design and Development for the web</p>
-						<p class="timeline__where">Dubai Media City</p>
-					</div>
-				</li>
-				<li class="timeline__item">
-					<p class="timeline__when">2013</p>
-					<div class="timeline__body">
-						<h3>University of Wollongong</h3>
-						<p class="timeline__role">Lab Tutor, taught Introduction to Programming in C++</p>
-						<p class="timeline__where">Dubai Academic City</p>
-					</div>
-				</li>
-				<li class="timeline__item">
-					<p class="timeline__when">2008</p>
-					<div class="timeline__body">
-						<h3>Emirates Institute</h3>
-						<p class="timeline__role">Lab Tutor, taught basic computer skills</p>
-						<p class="timeline__where">Umm Al Quwain</p>
-					</div>
-				</li>
-			</ol>
+			<div class="index__head">
+				<p class="label" data-rv>The full list</p>
+				<h2 data-rv>Everything, <em>in one place.</em></h2>
+				<p data-rv><a class="link" href="app/">Browse all of it with pictures in the portfolio app</a></p>
+			</div>
+			<div class="index__groups" id="index-groups" data-rv></div>
 		</div>
 	</section>
 
-	<!-- EDUCATION -->
-	<section id="education" class="section">
+	<!-- Toolbox -->
+	<section class="chapter chapter--steps skills" id="skills">
+		<div class="pin wrap">
+			<div class="panel">
+				<p class="label">Toolbox</p>
+				<h2>What I <em>work with.</em></h2>
+				<ol class="cards" id="skills-cards"></ol>
+				<div class="steps" id="skills-steps" role="group" aria-label="Tool groups"></div>
+			</div>
+		</div>
+	</section>
+
+	<!-- Journey -->
+	<section class="chapter chapter--steps journey" id="journey">
+		<div class="pin wrap">
+			<div class="panel">
+				<p class="label">Journey</p>
+				<h2 id="journey-title">Five cities, <em>four countries.</em></h2>
+				<ol class="cards" id="journey-cards"></ol>
+				<div class="steps" id="journey-steps" role="group" aria-label="Cities"></div>
+			</div>
+		</div>
+	</section>
+
+	<!-- Contact -->
+	<section class="chapter contact" id="contact">
 		<div class="wrap">
-			<header class="section__head">
-				<p class="eyebrow">Log 03 · Education</p>
-				<h2 class="section__title">What I've studied</h2>
-			</header>
-			<ol class="timeline">
-				<li class="timeline__item">
-					<p class="timeline__when">2019</p>
-					<div class="timeline__body">
-						<h3>University of Arkansas at Little Rock</h3>
-						<p class="timeline__role">Master's degree</p>
-						<p>Analysed, designed and implemented a web-based software model for tracking user behavior.</p>
-						<p class="timeline__where">Little Rock, Arkansas</p>
-					</div>
-				</li>
-				<li class="timeline__item">
-					<p class="timeline__when">2011</p>
-					<div class="timeline__body">
-						<h3>Al Nahrain University</h3>
-						<p class="timeline__role">Master's degree in Computer Science</p>
-						<p>Analysed, designed and implemented a web-based software model for student submissions to Iraqi universities. <a href="https://www.researchgate.net/profile/Haydex_Kadhim">View on ResearchGate</a></p>
-						<p class="timeline__where">Baghdad, Iraq</p>
-					</div>
-				</li>
-				<li class="timeline__item">
-					<p class="timeline__when">2006 – 2007</p>
-					<div class="timeline__body">
-						<h3>University of Science and Technology</h3>
-						<p class="timeline__role">College of Dentistry</p>
-						<p class="timeline__where">Sanaa, Yemen</p>
-					</div>
-				</li>
-				<li class="timeline__item">
-					<p class="timeline__when">2005</p>
-					<div class="timeline__body">
-						<h3>Al Nahrain University</h3>
-						<p class="timeline__role">Bachelor's degree in Computer Science</p>
-						<p class="timeline__where">Baghdad, Iraq</p>
-					</div>
-				</li>
-				<li class="timeline__item">
-					<p class="timeline__when">1995 – 2001</p>
-					<div class="timeline__body">
-						<h3>Baghdad College High School</h3>
-						<p class="timeline__where">Baghdad, Iraq</p>
-					</div>
-				</li>
-			</ol>
-		</div>
-	</section>
-
-	<!-- TOOLS -->
-	<section id="tools" class="section section--tint">
-		<div class="wrap">
-			<header class="section__head">
-				<p class="eyebrow">Log 04 · Tools &amp; technologies</p>
-				<h2 class="section__title">What's in the toolbox</h2>
-			</header>
-			<div class="tools">
-				<div class="tools__group">
-					<h3>Code &amp; data</h3>
-					<ul class="chips">
-						<li>Python</li><li>JavaScript (ES6)</li><li>HTML</li><li>CSS</li><li>PHP</li><li>MySQL</li><li>jQuery</li><li>WordPress</li><li>Databases</li><li>Object Oriented Programming</li><li>UML</li><li>Data Visualization</li><li>Data Science</li>
-					</ul>
-				</div>
-				<div class="tools__group">
-					<h3>Design</h3>
-					<ul class="chips">
-						<li>Figma</li><li>Sketch</li><li>Adobe XD</li><li>InVision Studio</li><li>InVision Freehand</li><li>Affinity Designer</li><li>Adobe Photoshop</li><li>Adobe Illustrator</li><li>Autodesk SketchBook</li>
-					</ul>
-				</div>
-				<div class="tools__group">
-					<h3>Motion, 3D &amp; XR</h3>
-					<ul class="chips">
-						<li>Adobe After Effects</li><li>Adobe Premiere</li><li>Cinema 4D</li><li>Autodesk 3ds Max</li><li>Adobe Flash</li><li>Unity</li><li>AR / VR</li>
-					</ul>
-				</div>
-				<div class="tools__group">
-					<h3>Workflow</h3>
-					<ul class="chips">
-						<li>GitHub</li><li>VS Code</li><li>Chrome DevTools</li><li>MySQL Workbench</li><li>Coda</li><li>Slack</li><li>Asana</li><li>Trello</li>
-					</ul>
-				</div>
+			<div class="panel">
+				<p class="label" data-rv>Contact</p>
+				<h2 data-rv>Say hello, <em>earthling.</em></h2>
+				<ul class="channels" id="channels" data-rv></ul>
+				<p class="more" data-rv>
+					<a class="link" href="glass/">Turn the sculpture in 3D</a>
+					<a class="link" href="app/">Open the portfolio app</a>
+					<a class="link" href="classic.html">Read the classic page</a>
+					<a class="link" id="mars" href="https://mars.nasa.gov/" target="_blank" rel="noopener">My boarding pass to Mars</a>
+				</p>
 			</div>
 		</div>
 	</section>
-
-	<!-- PORTFOLIO -->
-	<section id="portfolio" class="section">
-		<div class="wrap">
-			<header class="section__head">
-				<p class="eyebrow">Log 05 · Portfolio</p>
-				<h2 class="section__title">A glimpse of my favourite work</h2>
-			</header>
-
-			<!-- Featured -->
-			<a class="feature" href="https://www.youtube.com/watch?v=QOlTGA3RE8I">
-				<span class="feature__media">
-					<img src="images/interview.jpg" width="900" height="506" loading="lazy" alt="Hayder being interviewed on the Al Sharqiya TV studio set">
-					<span class="feature__play" aria-hidden="true"></span>
-				</span>
-				<span class="feature__text">
-					<span class="eyebrow">Video · 2015</span>
-					<span class="feature__title">Personal TV interview</span>
-					<span class="feature__link">Watch on YouTube <span aria-hidden="true">↗</span></span>
-				</span>
-			</a>
-
-			<!-- COSMOS -->
-			<div class="group">
-				<div class="group__head">
-					<h3 class="group__title">Research interfaces for COSMOS</h3>
-					<p class="group__sub">Tools for studying online behavior, designed and built in the lab.</p>
-				</div>
-				<div class="cards">
-					<a class="card" href="https://haydex.github.io/vtracker/index.html">
-						<span class="card__media shot" data-label="YouTube Video Tracker"><img src="images/vtracker.png" loading="lazy" alt="Screenshot of the YouTube Video Tracker dashboard"></span>
-						<span class="card__title">YouTube Video Tracker</span>
-						<span class="card__meta">haydex.github.io/vtracker <span aria-hidden="true">↗</span></span>
-					</a>
-					<a class="card" href="http://btracker.host.ualr.edu/">
-						<span class="card__media shot" data-label="Blog Tracker"><img src="images/btracker.png" loading="lazy" alt="Screenshot of the Blog Tracker interface"></span>
-						<span class="card__title">Blog Tracker</span>
-						<span class="card__meta">btracker.host.ualr.edu <span aria-hidden="true">↗</span></span>
-					</a>
-					<a class="card" href="https://cosmos.ualr.edu/covid-19">
-						<span class="card__media shot" data-label="COVID-19 Misinformation"><img src="images/covid-19.png" loading="lazy" alt="Screenshot of the COVID-19 misinformation interface"></span>
-						<span class="card__title">COVID-19 Misinformation</span>
-						<span class="card__meta">cosmos.ualr.edu/covid-19 <span aria-hidden="true">↗</span></span>
-					</a>
-					<a class="card" href="https://haydex.github.io/narrative-analysis">
-						<span class="card__media shot" data-label="Narrative Analysis"><img src="images/narrative-analysis.png" loading="lazy" alt="Screenshot of the narrative analysis diagram"></span>
-						<span class="card__title">Narrative Analysis Diagram</span>
-						<span class="card__meta">haydex.github.io/narrative-analysis <span aria-hidden="true">↗</span></span>
-					</a>
-				</div>
-			</div>
-
-			<!-- Al Sharqiya -->
-			<div class="group">
-				<div class="group__head">
-					<h3 class="group__title">alsharqiya.com, cooked with love</h3>
-					<p class="group__sub">Custom pages for Al Sharqiya TV, 2015. HTML, CSS, JavaScript and PHP, 100% in-house. Tap any page to see it in full.</p>
-				</div>
-				<div class="gallery gallery--pages" data-gallery="sharqiya">
-					<button class="tile tile--wide" type="button" data-full="images/alsharqiyafrontpage.jpg" data-caption="A redesign of the alsharqiya.com front page">
-						<img src="images/alsharqiyafrontpage.jpg" width="981" height="1441" loading="lazy" alt="">
-						<span class="tile__cap">Front page redesign</span>
-					</button>
-					<button class="tile" type="button" data-full="images/dahirataljumuapage.jpg" data-caption="Dahirat Al Jumua page, 2015">
-						<img src="images/dahirataljumuapage.jpg" width="980" height="1224" loading="lazy" alt=""><span class="tile__cap">Dahirat Al Jumua</span>
-					</button>
-					<button class="tile" type="button" data-full="images/flashsportpage.jpg" data-caption="Flash Sport page, 2015">
-						<img src="images/flashsportpage.jpg" width="980" height="1236" loading="lazy" alt=""><span class="tile__cap">Flash Sport</span>
-					</button>
-					<button class="tile" type="button" data-full="images/kahramanapage.jpg" data-caption="Kahramana page, 2015">
-						<img src="images/kahramanapage.jpg" width="980" height="1225" loading="lazy" alt=""><span class="tile__cap">Kahramana</span>
-					</button>
-					<button class="tile" type="button" data-full="images/murasiloonpage.jpg" data-caption="Murasiloon page, 2015">
-						<img src="images/murasiloonpage.jpg" width="980" height="1150" loading="lazy" alt=""><span class="tile__cap">Murasiloon</span>
-					</button>
-					<button class="tile" type="button" data-full="images/attagpage.jpg" data-caption="Attag page, 2015">
-						<img src="images/attagpage.jpg" width="980" height="1114" loading="lazy" alt=""><span class="tile__cap">Attag</span>
-					</button>
-					<button class="tile" type="button" data-full="images/zaraqwaraq2.jpg" data-caption="Zaraq Waraq 2 page, 2015">
-						<img src="images/zaraqwaraq2.jpg" width="980" height="1173" loading="lazy" alt=""><span class="tile__cap">Zaraq Waraq 2</span>
-					</button>
-					<button class="tile" type="button" data-full="images/khairatramadanpage.jpg" data-caption="Khairat Ramadan page, 2015">
-						<img src="images/khairatramadanpage.jpg" width="980" height="1133" loading="lazy" alt=""><span class="tile__cap">Khairat Ramadan</span>
-					</button>
-					<button class="tile" type="button" data-full="images/alburjalali.jpg" data-caption="Al Burj Al Ali page, 2015">
-						<img src="images/alburjalali.jpg" width="980" height="1239" loading="lazy" alt=""><span class="tile__cap">Al Burj Al Ali</span>
-					</button>
-					<button class="tile" type="button" data-full="images/zaraqwaraq1.jpg" data-caption="Zaraq Waraq 1 page, 2015">
-						<img src="images/zaraqwaraq1.jpg" width="980" height="1227" loading="lazy" alt=""><span class="tile__cap">Zaraq Waraq 1</span>
-					</button>
-					<button class="tile" type="button" data-full="images/futoorkumalaina.jpg" data-caption="Futoorkum Alaina page, 2015">
-						<img src="images/futoorkumalaina.jpg" width="980" height="1240" loading="lazy" alt=""><span class="tile__cap">Futoorkum Alaina</span>
-					</button>
-				</div>
-			</div>
-
-			<!-- Earlier web work -->
-			<div class="group">
-				<div class="group__head">
-					<h3 class="group__title">From the archive</h3>
-					<p class="group__sub">Earlier web work, going back to my first department website.</p>
-				</div>
-				<div class="gallery gallery--archive" data-gallery="archive">
-					<button class="tile" type="button" data-full="images/alsharqiyanewspage.jpg" data-caption="A 2011 mockup of the Al Sharqiya news page">
-						<img src="images/alsharqiyanewspage.jpg" width="980" height="981" loading="lazy" alt=""><span class="tile__cap">Al Sharqiya news page mockup · 2011</span>
-					</button>
-					<button class="tile" type="button" data-full="images/alsharqiyaprograms.jpg" data-caption="A 2011 mockup of the Al Sharqiya programs page">
-						<img src="images/alsharqiyaprograms.jpg" width="980" height="1626" loading="lazy" alt=""><span class="tile__cap">Al Sharqiya programs page mockup · 2011</span>
-					</button>
-					<button class="tile" type="button" data-full="images/computerscience.jpg" data-caption="A website made for the Al Nahrain Computer Science Department, 2005" data-link="http://www.haydex.com/computer-science/">
-						<img src="images/computerscience.jpg" width="980" height="745" loading="lazy" alt=""><span class="tile__cap">Al Nahrain Computer Science Department · 2005</span>
-					</button>
-				</div>
-				<p class="group__foot"><a href="http://www.haydex.com/computer-science/">Visit the 2005 Computer Science Department site <span aria-hidden="true">↗</span></a></p>
-			</div>
-
-			<!-- Logos & graphics -->
-			<div class="group">
-				<div class="group__head">
-					<h3 class="group__title">Logos &amp; graphics</h3>
-					<p class="group__sub">Identity work for Al Sharqiya TV programmes, plus a seasonal card.</p>
-				</div>
-				<div class="gallery gallery--logos" data-gallery="logos">
-					<button class="tile tile--logo" type="button" data-full="images/lifelogo.png" data-caption="Life logo for Al Sharqiya TV">
-						<img src="images/lifelogo.png" width="981" height="534" loading="lazy" alt=""><span class="tile__cap">Life</span>
-					</button>
-					<button class="tile tile--logo" type="button" data-full="images/wiyanalogo.png" data-caption="Wiyana logo for Al Sharqiya TV">
-						<img src="images/wiyanalogo.png" width="980" height="433" loading="lazy" alt=""><span class="tile__cap">Wiyana</span>
-					</button>
-					<button class="tile tile--logo" type="button" data-full="images/iftahyasimsimlogo.png" data-caption="Iftah Ya Simsim logo for Al Sharqiya TV">
-						<img src="images/iftahyasimsimlogo.png" width="981" height="668" loading="lazy" alt=""><span class="tile__cap">Iftah Ya Simsim</span>
-					</button>
-					<button class="tile tile--logo" type="button" data-full="images/merrychristmas.png" data-caption="Happy New Year card, 2016">
-						<img src="images/merrychristmas.png" width="981" height="999" loading="lazy" alt=""><span class="tile__cap">Happy New Year 2016</span>
-					</button>
-				</div>
-			</div>
-
-			<!-- Animation + photography -->
-			<div class="duo">
-				<figure class="duo__item">
-					<div class="duo__media duo__media--video">
-						<video controls preload="metadata" playsinline width="980" height="713">
-							<source src="videos/the6thclass.mp4" type="video/mp4">
-						</video>
-					</div>
-					<figcaption>
-						<span class="eyebrow">Animation · 2003</span>
-						<span class="duo__title">The 6th Class</span>
-						<span class="duo__text">A simple Flash animation I made back in 2003.</span>
-					</figcaption>
-				</figure>
-				<figure class="duo__item">
-					<a class="duo__media" href="https://www.flickr.com/photos/haydex/">
-						<img src="images/haydography.jpg" width="1454" height="816" loading="lazy" alt="HAYDOGRAPHY: Hayder looking through a camera lens">
-					</a>
-					<figcaption>
-						<span class="eyebrow">Photography</span>
-						<span class="duo__title">HAYDOGRAPHY</span>
-						<a class="duo__text" href="https://www.flickr.com/photos/haydex/">See the photos on Flickr <span aria-hidden="true">↗</span></a>
-					</figcaption>
-				</figure>
-			</div>
-
-			<figure class="world">
-				<img src="images/myworld.jpg" width="980" height="735" loading="lazy" alt="Hayder's desk: an iMac showing the Flash Sport page, a model car, books and plants">
-				<figcaption><span class="note">my world!</span></figcaption>
-			</figure>
-		</div>
-	</section>
-
-	<!-- CONTACT -->
-	<section id="contact" class="section section--contact">
-		<div class="wrap contact">
-			<div class="contact__copy">
-				<p class="eyebrow">Log 06 · Contact</p>
-				<h2 class="section__title">Ground control to Hayder</h2>
-				<p class="contact__lede">Have a project, a question, or just want to say hi? Signal me on any of these frequencies.</p>
-				<ul class="channels">
-					<li class="channel">
-						<span class="channel__label">Email</span>
-						<a class="channel__value" href="mailto:hayddex@gmail.com">hayddex@gmail.com</a>
-						<button class="copy" type="button" data-copy="hayddex@gmail.com">Copy</button>
-					</li>
-					<li class="channel">
-						<span class="channel__label">Phone</span>
-						<a class="channel__value" href="tel:+15016154662">+1 501 615 4662</a>
-						<button class="copy" type="button" data-copy="+15016154662">Copy</button>
-					</li>
-					<li class="channel">
-						<span class="channel__label">Facebook</span>
-						<a class="channel__value" href="https://facebook.com/haydex">facebook.com/haydex</a>
-					</li>
-				</ul>
-			</div>
-			<figure class="contact__art sketch">
-				<img src="images/contact.jpg" width="981" height="511" loading="lazy" alt="Pen sketch of Hayder floating in a spacesuit, talking on a phone with a coiled cord">
-				<figcaption class="note">always picks up, even in orbit</figcaption>
-			</figure>
-		</div>
-	</section>
-
 </main>
 
-<footer class="footer">
-	<div class="wrap footer__inner">
-		<p class="motto">God + Family + Work = Life</p>
-		<a class="mars" href="https://mars.nasa.gov/layout/embed/send-your-name/mars2020/certificate/?cn=179334892163">
-			<span class="mars__dot" aria-hidden="true"></span>
-			<span>My name flew to Mars on NASA's Mars 2020 mission. <span class="mars__link">See the boarding pass ↗</span></span>
-		</a>
-		<a class="mars" href="app/"><span class="mars__dot" aria-hidden="true" style="background: radial-gradient(circle at 35% 35%, #8ea2ff, #2b3fd6)"></span><span>Prefer to explore? <span class="mars__link">Open the interactive portfolio →</span></span></a>
-		<p class="copyright">© <span data-year>2026</span> Hayder · HAYDEX. All rights reserved.</p>
+<footer class="foot">
+	<div class="wrap">
+		<span>Copyright © 1992 - <span id="year">2026</span> HAYDEX. All rights reserved.</span>
+		<span id="motto-foot">God + Family + Work = Life</span>
 	</div>
 </footer>
 
-<dialog class="lightbox" aria-label="Image viewer">
-	<div class="lightbox__bar">
-		<p class="lightbox__caption"></p>
-		<div class="lightbox__controls">
-			<button type="button" class="lightbox__btn" data-lb="prev" aria-label="Previous image">←</button>
-			<button type="button" class="lightbox__btn" data-lb="next" aria-label="Next image">→</button>
-			<button type="button" class="lightbox__btn" data-lb="close" aria-label="Close viewer">✕</button>
-		</div>
-	</div>
-	<div class="lightbox__stage">
-		<img class="lightbox__img" alt="">
-	</div>
-</dialog>
+<noscript>
+	<p style="position:relative;z-index:5;margin:0;padding:1rem;text-align:center;background:#0b0f22;color:#f1ede4">This page needs JavaScript. <a href="classic.html" style="color:#8ea2ff">Read the classic page instead.</a></p>
+</noscript>
 
-<script src="behaviour/index.js?v=4"></script>
+<script src="app/data.js?v=6"></script>
+<script src="behaviour/portfolio-content.js?v=1"></script>
+<script type="module" src="behaviour/portfolio.js?v=1"></script>
 </body>
 </html>
