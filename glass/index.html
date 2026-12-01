@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HAYDEX Sculpture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a photo studio. The sculpture sits on a seamless sweep; a control dock floats at the bottom,
+   light handles float in the scene. Deliberately one dark look, like a studio with the house lights off. */
+:root {
+	--stage: #07080d;
+	--panel: rgba(15, 18, 30, 0.76);
+	--line: rgba(200, 210, 255, 0.14);
+	--text: #e9ebf5;
+	--muted: #9aa1bd;
+	--pen: #8ea2ff;
+	--pen-ink: #07080d;
+	--f-display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+	--f-body: "Instrument Sans", "Helvetica Neue", Arial, system-ui, sans-serif;
+	--f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+	color-scheme: dark;
+}
+html, body { height: 100%; }
+body { margin: 0; background: var(--stage); color: var(--text); font-family: var(--f-body); overflow: hidden; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#stage.is-grabbing { cursor: grabbing; }
+#stage.is-light { cursor: move; }
+.title {
+	position: fixed; z-index: 2; pointer-events: none;
+	top: calc(16px + env(safe-area-inset-top, 0px));
+	left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+	display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;
+}
+.title h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: clamp(1.25rem, 3vw, 1.8rem); letter-spacing: -0.02em; }
+.title p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.88rem; max-width: 34ch; }
+.eyebrow { font-family: var(--f-mono); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--pen); }
+.status { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); text-align: right; line-height: 1.6; }
+.status b { color: var(--text); font-weight: 500; }
+.dock {
+	position: fixed; z-index: 2; left: 50%; transform: translateX(-50%);
+	bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+	width: min(860px, calc(100vw - 32px)); max-height: 46vh; overflow-y: auto;
+	background: var(--panel); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+	border: 1px solid var(--line); border-radius: 18px; padding: 12px; display: grid; gap: 10px;
+}
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.row--split { justify-content: space-between; }
+.label { font-family: var(--f-mono); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
+.chip, .btn {
+	font: 500 0.86rem var(--f-body); color: var(--text); background: rgba(255, 255, 255, 0.05);
+	border: 1px solid var(--line); border-radius: 999px; padding: 0.4rem 0.8rem; cursor: pointer; white-space: nowrap;
+}
+.chip:hover, .btn:hover { border-color: var(--pen); }
+.chip[aria-pressed="true"] { background: var(--pen); color: var(--pen-ink); border-color: var(--pen); }
+.btn--solid { background: var(--pen); color: var(--pen-ink); border-color: var(--pen); font-weight: 600; }
+.btn--rt[aria-pressed="true"] { background: #ffd27a; border-color: #ffd27a; color: #1a1205; }
+.lights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.light {
+	border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; display: grid; gap: 6px; min-width: 0;
+	background: rgba(255, 255, 255, 0.03);
+}
+.light.is-selected { border-color: var(--pen); }
+.light__head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.light__name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.88rem; }
+.light__name input[type=color] { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; cursor: pointer; }
+.light__name input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.light__name input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.switch { font: 500 0.75rem var(--f-mono); color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 0.15rem 0.5rem; cursor: pointer; }
+.switch[aria-pressed="true"] { color: var(--pen-ink); background: var(--pen); border-color: var(--pen); }
+.slider { display: grid; gap: 1px; font-size: 0.76rem; color: var(--muted); }
+.slider span { display: flex; justify-content: space-between; }
+.slider output { font-family: var(--f-mono); color: var(--text); font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--pen); margin: 0; }
+:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.hint { font-size: 0.78rem; color: var(--muted); }
+.more { display: none; }
+@media (max-width: 700px) {
+	.lights { grid-template-columns: 1fr; }
+	.dock.is-collapsed .collapsible { display: none; }
+	.more { display: inline-block; }
+	.title p { display: none; }
+}
+.shot {
+	position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; gap: 12px; grid-template-rows: minmax(0, 1fr) auto;
+	background: rgba(4, 5, 10, 0.9);
+	padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.shot img { max-width: 100%; max-height: 100%; border-radius: 12px; border: 1px solid var(--line); }
+.shot p { margin: 0; color: var(--muted); font-size: 0.86rem; text-align: center; }
+.loading { position: fixed; inset: 0; display: grid; place-items: center; font-family: var(--f-mono); font-size: 0.8rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; pointer-events: none; transition: opacity 0.6s ease; z-index: 1; }
+.loading.is-done { opacity: 0; }
+.fallback { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--muted); }
+</style>
+<script type="importmap">
+{ "imports": {
+	"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+	"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+	"three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+	"three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js",
+	"three-gpu-pathtracer": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="stage" aria-label="3D sculpture of the HAYDEX logo: a sculpted head inside a round glass bowl, with a cup of ink set in the top of the head and a paintbrush standing in it. Drag to turn it, drag the glowing orbs to move the lights."></canvas>
+<div class="loading" id="loading">Setting up the studio…</div>
+
+<header class="title">
+	<div>
+		<p class="eyebrow">HAYDEX · Studio</p>
+		<h1>The logo, sculpted</h1>
+		<p>Drag to turn it. Drag a glowing orb to move that light. Scroll or pinch to zoom.</p>
+	</div>
+	<p class="status" id="status">Loading…</p>
+</header>
+
+<section class="dock" id="dock" aria-label="Studio controls">
+	<div class="row row--split">
+		<div class="row">
+			<button class="btn btn--rt" type="button" id="rt" aria-pressed="false">Ray-traced</button>
+			<button class="chip" type="button" id="spin" aria-pressed="false">Turntable</button>
+			<button class="chip" type="button" id="handles" aria-pressed="true">Light handles</button>
+			<button class="chip" type="button" id="bowlToggle" aria-pressed="true">Glass bowl</button>
+			<button class="chip" type="button" id="reset">Reset</button>
+			<button class="chip more" type="button" id="more" aria-expanded="false">Adjust</button>
+		</div>
+		<button class="btn btn--solid" type="button" id="capture">Render 4K still</button>
+	</div>
+	<div class="row collapsible" role="group" aria-label="Material">
+		<span class="label">Material</span>
+		<button class="chip" type="button" data-look="porcelain" aria-pressed="true">Porcelain &amp; gold</button>
+		<button class="chip" type="button" data-look="glass">Glass</button>
+		<button class="chip" type="button" data-look="ink">Ink ceramic</button>
+		<button class="chip" type="button" data-look="bronze">Bronze</button>
+		<button class="chip" type="button" data-look="clay">Studio clay</button>
+	</div>
+	<div class="lights collapsible" id="lights"></div>
+	<p class="hint collapsible">Ray-traced mode simulates every bounce of light, including refraction through the glass. It sharpens over a few seconds each time you stop moving.</p>
+</section>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const MODEL_URL = document.currentScript?.dataset.model || "haydex-sculpt.glb";
+const S = 0.0021442495126705653, CX = 888, CY = 1026;          // logo pixels -> scene units
+const P = (x, y) => new THREE.Vector2((x - CX) * S, -(y - CY) * S);
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const statusEl = document.getElementById("status");
+
+/* ---------- Renderer ---------- */
+const canvas = document.getElementById("stage");
+let renderer;
+try {
+	renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+} catch (e) {
+	document.body.insertAdjacentHTML("beforeend", '<div class="fallback"><p>This device can\'t start WebGL, so the sculpture can\'t be drawn here. Try a recent desktop browser.</p></div>');
+	throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d14);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+const HOME = new THREE.Vector3(-2.0, 0.45, 9.3);
+camera.position.copy(HOME);
+
+/* ---------- HDR studio environment (equirectangular, float) for reflections ---------- */
+function studioHDR() {
+	const W = 1024, H = 512, data = new Float32Array(W * H * 4);
+	const boxes = [
+		// [centre longitude deg, centre latitude deg, width deg, height deg, r, g, b]
+		[0, 62, 70, 22, 6.0, 5.8, 5.4],      // overhead softbox
+		[-95, 8, 14, 60, 3.2, 3.6, 4.6],     // cool strip, left
+		[95, 5, 14, 60, 4.6, 3.8, 3.0],      // warm strip, right
+		[180, 0, 90, 8, 1.2, 1.4, 2.6],      // blue rim behind
+		[35, 18, 26, 26, 1.6, 1.6, 1.6]      // front fill
+	];
+	for (let j = 0; j < H; j++) {
+		const lat = 90 - (j + 0.5) / H * 180;
+		for (let i = 0; i < W; i++) {
+			const lon = (i + 0.5) / W * 360 - 180;
+			const k = (j * W + i) * 4;
+			const g = 0.012 + 0.03 * Math.max(0, lat / 90);              // dark studio walls, a touch lighter above
+			let r = g * 0.9, gg = g * 0.95, b = g * 1.25;
+			for (const [cl, ca, w, h, br, bg, bb] of boxes) {
+				let dl = Math.abs(((lon - cl + 540) % 360) - 180);
+				const da = Math.abs(lat - ca);
+				const ex = Math.max(0, dl - w / 2), ey = Math.max(0, da - h / 2);
+				const f = Math.exp(-(ex * ex + ey * ey) / 6);              // soft-edged boxes
+				r += br * f; gg += bg * f; b += bb * f;
+			}
+			data[k] = r; data[k + 1] = gg; data[k + 2] = b; data[k + 3] = 1;
+		}
+	}
+	const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType);
+	t.mapping = THREE.EquirectangularReflectionMapping;
+	t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
+	t.needsUpdate = true;
+	return t;
+}
+scene.environment = studioHDR();
+scene.environmentIntensity = 0.8;
+
+/* ---------- Seamless studio sweep (floor curving up into a back wall) ---------- */
+function sweep() {
+	const w = 30, depth = 14, r = 4, height = 14, floorY = -2.02;
+	const pts = [];
+	pts.push(new THREE.Vector2(depth, 0));                          // front edge of floor (z)
+	for (let i = 0; i <= 24; i++) {
+		const a = (i / 24) * Math.PI / 2;
+		pts.push(new THREE.Vector2(-3 - Math.sin(a) * r, r - Math.cos(a) * r));
+	}
+	pts.push(new THREE.Vector2(-3 - r, height));
+	const pos = [], idx = [];
+	const segX = 2;
+	pts.forEach((p) => { for (let s = 0; s <= segX; s++) pos.push(-w / 2 + (s / segX) * w, floorY + p.y, p.x); });
+	for (let i = 0; i < pts.length - 1; i++) for (let s = 0; s < segX; s++) {
+		const a = i * (segX + 1) + s, b = a + 1, c = a + segX + 1, d = c + 1;
+		idx.push(a, c, b, b, c, d);
+	}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+	g.setIndex(idx);
+	g.computeVertexNormals();
+	const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: 0x535a74, roughness: 0.7, metalness: 0, clearcoat: 0.15, clearcoatRoughness: 0.6, side: THREE.DoubleSide }));
+	m.receiveShadow = true;
+	return m;
+}
+const cyc = sweep();
+scene.add(cyc);
+
+/* ---------- Sculpture ---------- */
+const sculpture = new THREE.Group();
+scene.add(sculpture);
+const parts = {};
+const V2 = (x, y) => new THREE.Vector2(x, y);
+const BOWL_Y = -0.25, BOWL_R = 1.74, BOWL_T = 0.05, OPEN = THREE.MathUtils.degToRad(43), FLOOR_Y = -2.02;
+const CUP_Z = -0.07, SHIFT_X = -(930 - CX) * S;       // the cup and brush are centred on the head
+
+// The round glass bowl: the circle of the logo, open at the top where the circle has its gap
+function fishbowl() {
+	const pts = [], foot = 0.6, Rin = BOWL_R - BOWL_T, N = 120;
+	pts.push(V2(0, FLOOR_Y), V2(foot - 0.04, FLOOR_Y), V2(foot, FLOOR_Y + 0.02), V2(foot + 0.01, FLOOR_Y + 0.09));
+	const a0 = Math.asin((foot + 0.03) / BOWL_R), a1 = Math.PI - OPEN;
+	for (let i = 0; i <= N; i++) { const a = a0 + (a1 - a0) * i / N; pts.push(V2(Math.sin(a) * BOWL_R, BOWL_Y - Math.cos(a) * BOWL_R)); }
+	// rolled lip
+	const u = V2(Math.sin(OPEN), Math.cos(OPEN)), t = V2(-Math.cos(OPEN), Math.sin(OPEN)), Rm = BOWL_R - BOWL_T / 2, lip = 0.06;
+	const c = V2(u.x * Rm + t.x * 0.03, BOWL_Y + u.y * Rm + t.y * 0.03);
+	for (let k = 0; k <= 24; k++) { const f = THREE.MathUtils.degToRad(-55 + 290 * k / 24); pts.push(V2(c.x + lip * (Math.cos(f) * u.x + Math.sin(f) * t.x), c.y + lip * (Math.cos(f) * u.y + Math.sin(f) * t.y))); }
+	for (let i = N; i >= 0; i--) { const a = a1 * i / N; pts.push(V2(Math.sin(a) * Rin, BOWL_Y - Math.cos(a) * Rin)); }
+	pts[pts.length - 1].x = 0;
+	const g = new THREE.LatheGeometry(pts, 256);
+	g.computeVertexNormals();
+	const m = new THREE.Mesh(g);
+	m.renderOrder = 10;
+	return m;
+}
+parts.fishbowl = fishbowl();
+sculpture.add(parts.fishbowl);
+
+// The cup set into the top of the head: turned on a lathe from the logo's own silhouette, hollow with a rolled lip
+function cup() {
+	const outer = [[0, 1004], [100, 1001], [200, 988], [282, 962], [338, 925], [375, 870], [394, 800], [398, 730], [404, 696], [434, 670], [462, 642], [471, 608], [462, 580], [440, 568]];
+	const inner = [[418, 574], [404, 598], [390, 650], [376, 730], [366, 800], [346, 862], [300, 912], [220, 942], [110, 955], [0, 958]];
+	const raw = outer.concat(inner).map(([r, y]) => V2(r * S, -(y - CY) * S));
+	const pts = new THREE.SplineCurve(raw).getSpacedPoints(240);
+	pts[0].x = 0; pts[pts.length - 1].x = 0;
+	const g = new THREE.LatheGeometry(pts, 256);
+	g.computeVertexNormals();
+	const m = new THREE.Mesh(g);
+	m.position.z = CUP_Z;
+	return m;
+}
+parts.cup = cup();
+sculpture.add(parts.cup);
+
+// Ink in the cup
+parts.ink = new THREE.Mesh(new THREE.CircleGeometry(382 * S, 128));
+parts.ink.rotation.x = -Math.PI / 2;
+parts.ink.position.set(0, -(712 - CY) * S, CUP_Z);
+sculpture.add(parts.ink);
+
+// Paintbrush: a lacquered handle standing in the cup, a metal ferrule, and a round tuft of hair that swells and comes to a curled point
+function brush() {
+	const grp = new THREE.Group();
+	const top = P(1137, 452), bottom = P(1040, 938);
+	const dir = new THREE.Vector3(top.x - bottom.x, top.y - bottom.y, 0).normalize();
+	const len = top.distanceTo(bottom);
+	const handleProfile = [V2(0, 0)];
+	for (let i = 0; i <= 48; i++) {
+		const t = i / 48;
+		handleProfile.push(V2((24 + 9 * Math.sin(Math.PI * Math.min(1, t * 1.15)) - 2 * t) * S, t * len));
+	}
+	const handle = new THREE.Mesh(new THREE.LatheGeometry(handleProfile, 96));
+	const fl = 120 * S;
+	const ferrule = new THREE.Mesh(new THREE.LatheGeometry([
+		V2(20 * S, -4 * S), V2(27 * S, 0), V2(28 * S, fl * 0.10), V2(26 * S, fl * 0.13), V2(26 * S, fl * 0.27), V2(28 * S, fl * 0.30),
+		V2(28 * S, fl * 0.36), V2(26.5 * S, fl * 0.39), V2(30 * S, fl * 0.8), V2(36 * S, fl), V2(33 * S, fl + 4 * S), V2(28 * S, fl + 2 * S)
+	], 128));
+	ferrule.position.y = len - fl * 0.5;
+	const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+	[handle, ferrule].forEach((m) => { m.quaternion.copy(q); m.position.applyQuaternion(q); m.position.add(new THREE.Vector3(bottom.x, bottom.y, 0)); grp.add(m); });
+
+	// tuft: rings of hair swept along the curve of the logo's brush tip, with real grooves between the hairs
+	const spinePx = [[1137, 452], [1149, 392], [1166, 345], [1200, 290], [1262, 232], [1345, 178], [1418, 128], [1456, 84]];
+	const spine = new THREE.CatmullRomCurve3(spinePx.map(([x, y], i) => { const p = P(x, y), t = i / (spinePx.length - 1); return new THREE.Vector3(p.x, p.y, 0.16 * t * t); }), false, "centripetal");
+	const L = 240, Rn = 384, LOBES = 64;
+	const fr = spine.computeFrenetFrames(L, false);
+	const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+	const pos = new Float32Array((L + 1) * Rn * 3), idx = [];
+	for (let i = 0; i <= L; i++) {
+		const t = i / L, c = spine.getPointAt(t);
+		const body = 34 * Math.pow(1 - t, 1.6) + 62 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 1.1) * (1 - 0.25 * t);
+		for (let j = 0; j < Rn; j++) {
+			const a = j / Rn * Math.PI * 2, lobe = a * LOBES / (Math.PI * 2) + 1.2 * t;
+			const k = Math.floor(lobe), f = lobe - k;
+			const hair = Math.abs(Math.sin(Math.PI * f)) * (0.5 + 0.5 * hash(k)) + 0.25 * Math.abs(Math.sin(Math.PI * 3 * f)) * hash(k + 31);
+			const r = body * S * (1 + 0.06 * Math.min(1, t * 10) * (hair - 0.5)) * (1 + 0.03 * Math.sin(a * 3 + t * 5));
+			const n = fr.normals[i], b = fr.binormals[i], o = (i * Rn + j) * 3;
+			pos[o] = c.x + r * (Math.cos(a) * n.x + Math.sin(a) * b.x);
+			pos[o + 1] = c.y + r * (Math.cos(a) * n.y + Math.sin(a) * b.y);
+			pos[o + 2] = c.z + r * (Math.cos(a) * n.z + Math.sin(a) * b.z);
+		}
+	}
+	for (let i = 0; i < L; i++) for (let j = 0; j < Rn; j++) {
+		const a = i * Rn + j, b = i * Rn + (j + 1) % Rn, c2 = a + Rn, d = b + Rn;
+		idx.push(a, b, c2, b, d, c2);
+	}
+	const tg = new THREE.BufferGeometry();
+	tg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+	tg.setIndex(idx);
+	tg.computeVertexNormals();
+	const tuft = new THREE.Mesh(tg);
+	grp.add(tuft);
+	grp.position.set(SHIFT_X, 0, CUP_Z);
+	parts.handle = handle; parts.ferrule = ferrule; parts.bristles = tuft;
+	return grp;
+}
+sculpture.add(brush());
+
+/* ---------- Materials ---------- */
+const PM = (o) => new THREE.MeshPhysicalMaterial(o);
+const glass = (tint = 0xffffff, dist = 2.0) => PM({
+	color: 0xffffff, metalness: 0, roughness: 0.02, transmission: 1, thickness: 1.0, ior: 1.52, dispersion: 2,
+	attenuationColor: new THREE.Color(tint), attenuationDistance: dist, clearcoat: 1, clearcoatRoughness: 0.02, specularIntensity: 1
+});
+// The outer bowl. In the real-time view it is drawn as a clear shell that keeps its reflections at full strength,
+// so the head inside always shows. The ray tracer swaps in true refracting glass.
+const bowlShell = PM({ color: 0x000000, metalness: 0, roughness: 0.03, ior: 1.5, clearcoat: 0, envMapIntensity: 0.9,
+	transparent: true, opacity: 0.06, premultipliedAlpha: true, side: THREE.DoubleSide, depthWrite: false });
+bowlShell.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <premultiplied_alpha_fragment>", ""); };
+bowlShell.customProgramCacheKey = () => "bowl-shell";
+const bowlGlass = PM({ color: 0xffffff, metalness: 0, roughness: 0, transmission: 1, ior: 1.5, thickness: BOWL_T, attenuationColor: new THREE.Color(0xeaf2ff), attenuationDistance: 6 });
+parts.fishbowl.material = bowlShell;
+parts.fishbowl.castShadow = false; parts.fishbowl.receiveShadow = false;
+
+const gold = () => PM({ color: 0xf0c36a, metalness: 1, roughness: 0.16 });
+const LOOKS = {
+	porcelain: () => ({
+		head: PM({ color: 0xefebe4, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.25, sheen: 0.25, sheenColor: new THREE.Color(0xffffff) }),
+		cup: gold(),
+		ink: PM({ color: 0x0b1560, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02 }),
+		handle: PM({ color: 0x0f1020, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03 }),
+		ferrule: gold(),
+		bristles: PM({ color: 0x2a1d14, roughness: 0.45, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color(0xb08a62) })
+	}),
+	glass: () => ({
+		head: glass(0xdfe8ff, 1.6), cup: glass(0xbfd0ff, 0.9),
+		ink: PM({ color: 0x1a2fc4, roughness: 0.04, clearcoat: 1 }),
+		handle: glass(0x9fb0ff, 0.6), ferrule: PM({ color: 0xe9d2a0, metalness: 1, roughness: 0.12 }), bristles: glass(0xdfe6ff, 0.8)
+	}),
+	ink: () => ({
+		head: PM({ color: 0x24339e, roughness: 0.28, clearcoat: 0.9, clearcoatRoughness: 0.08 }),
+		cup: PM({ color: 0xf4f2ee, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.04 }),
+		ink: PM({ color: 0x05070f, roughness: 0.04, clearcoat: 1 }),
+		handle: PM({ color: 0xf4efe6, roughness: 0.25, clearcoat: 1 }),
+		ferrule: gold(),
+		bristles: PM({ color: 0x0c0d18, roughness: 0.5, clearcoat: 0.5 })
+	}),
+	bronze: () => {
+		const br = PM({ color: 0xc98d55, metalness: 1, roughness: 0.3 });
+		return { head: br, cup: PM({ color: 0xd9a066, metalness: 1, roughness: 0.14 }), ferrule: br,
+			ink: PM({ color: 0x14100c, roughness: 0.05, clearcoat: 1 }),
+			bristles: PM({ color: 0x3a2a1c, metalness: 0.6, roughness: 0.45 }),
+			handle: PM({ color: 0x2a1c12, metalness: 0.4, roughness: 0.3, clearcoat: 1 }) };
+	},
+	clay: () => {
+		const c = PM({ color: 0xd8d4cc, roughness: 0.85 });
+		return { head: c, cup: c, ink: c, bristles: c, handle: c, ferrule: c };
+	}
+};
+let look = "porcelain";
+function applyLook(name) {
+	look = name;
+	const m = LOOKS[name]();
+	const set = (obj, mat) => obj && obj.traverse((o) => { if (o.isMesh) { o.material = mat; const isGlass = mat.transmission > 0; o.castShadow = !isGlass; o.receiveShadow = !isGlass; } });
+	["head", "cup", "ink", "handle", "ferrule", "bristles"].forEach((k) => set(parts[k], m[k]));
+	document.querySelectorAll("[data-look]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.look === name)));
+	invalidate(true);
+}
+
+/* ---------- Lights you can move ---------- */
+const target = new THREE.Vector3(0, -0.1, 0);      // where the lights aim
+const VIEW = new THREE.Vector3(0, -0.5, 0);        // where the camera looks: a little low, so the sculpture sits above the controls
+const LIGHTS = [
+	{ id: "key", name: "Key", color: "#fff1dc", intensity: 300, pos: [-5.8, 4.6, 7.2], angle: 0.42 },
+	{ id: "rim", name: "Rim", color: "#9fb4ff", intensity: 340, pos: [6.5, 4.5, -5.5], angle: 0.5 },
+	{ id: "fill", name: "Fill", color: "#ffd3b5", intensity: 85, pos: [6.5, 0.6, 6], angle: 0.6 }
+];
+const handleGroup = new THREE.Group();
+scene.add(handleGroup);
+LIGHTS.forEach((L) => {
+	const s = new THREE.SpotLight(L.color, L.intensity, 0, L.angle, 0.65, 2);
+	s.position.fromArray(L.pos);
+	s.target.position.copy(target);
+	s.castShadow = true;
+	s.shadow.mapSize.set(2048, 2048);
+	s.shadow.camera.near = 2; s.shadow.camera.far = 30;
+	s.shadow.bias = -0.0002; s.shadow.normalBias = 0.03;
+	s.radius = 0.35;                                // soft area for the ray tracer
+	scene.add(s, s.target);
+	const orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(L.color).multiplyScalar(1.6), toneMapped: false }));
+	const halo = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.26, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, toneMapped: false, side: THREE.DoubleSide }));
+	orb.add(halo);
+	orb.userData.light = L;
+	orb.position.copy(s.position);
+	handleGroup.add(orb);
+	L.spot = s; L.orb = orb; L.halo = halo; L.on = true;
+});
+
+/* light cards */
+const lightsEl = document.getElementById("lights");
+lightsEl.innerHTML = LIGHTS.map((L) =>
+	'<div class="light" data-light="' + L.id + '">' +
+		'<div class="light__head"><label class="light__name"><input type="color" value="' + L.color + '" aria-label="' + L.name + ' light colour">' + L.name + ' light</label>' +
+		'<button class="switch" type="button" aria-pressed="true">On</button></div>' +
+		'<label class="slider"><span>Brightness <output></output></span><input type="range" min="0" max="600" step="5" value="' + L.intensity + '"></label>' +
+		'<label class="slider"><span>Softness <output></output></span><input type="range" min="0" max="1" step="0.05" value="0.65"></label>' +
+	"</div>").join("");
+LIGHTS.forEach((L) => {
+	const card = lightsEl.querySelector('[data-light="' + L.id + '"]');
+	const [bright, soft] = card.querySelectorAll("input[type=range]");
+	const [ob, os] = card.querySelectorAll("output");
+	const sync = () => { ob.textContent = bright.value; os.textContent = Number(soft.value).toFixed(2); };
+	sync();
+	bright.addEventListener("input", () => { L.spot.intensity = L.on ? +bright.value : 0; L.intensity = +bright.value; sync(); invalidate(); });
+	soft.addEventListener("input", () => { L.spot.penumbra = +soft.value; L.spot.radius = 0.05 + 0.6 * +soft.value; sync(); invalidate(); });
+	card.querySelector("input[type=color]").addEventListener("input", (e) => { L.spot.color.set(e.target.value); L.orb.material.color.set(e.target.value).multiplyScalar(1.6); invalidate(); });
+	const sw = card.querySelector(".switch");
+	sw.addEventListener("click", () => {
+		L.on = !L.on; sw.setAttribute("aria-pressed", String(L.on)); sw.textContent = L.on ? "On" : "Off";
+		L.spot.intensity = L.on ? L.intensity : 0; L.orb.visible = L.on && handlesOn; invalidate();
+	});
+	L.card = card;
+});
+const select = (L) => LIGHTS.forEach((x) => x.card.classList.toggle("is-selected", x === L));
+
+/* ---------- Camera controls ---------- */
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.07;
+controls.target.copy(VIEW);
+controls.minDistance = 4; controls.maxDistance = 18;
+controls.maxPolarAngle = Math.PI * 0.53;
+controls.addEventListener("change", () => invalidate());
+controls.addEventListener("start", () => canvas.classList.add("is-grabbing"));
+controls.addEventListener("end", () => canvas.classList.remove("is-grabbing"));
+
+/* drag a light orb around the sculpture on a sphere */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let dragging = null;
+const toNDC = (e) => { const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
+const pick = (e) => { toNDC(e); ray.setFromCamera(ndc, camera); const hit = ray.intersectObjects(handleGroup.children.filter((o) => o.visible), false)[0]; return hit && hit.object.userData.light; };
+canvas.addEventListener("pointerdown", (e) => {
+	if (!handlesOn) return;
+	const L = pick(e);
+	if (!L) return;
+	dragging = { L, radius: L.spot.position.distanceTo(target) };
+	controls.enabled = false;
+	canvas.setPointerCapture(e.pointerId);
+	select(L);
+	e.preventDefault();
+}, { capture: true });
+canvas.addEventListener("pointermove", (e) => {
+	if (!dragging) { if (handlesOn) canvas.classList.toggle("is-light", !!pick(e)); return; }
+	toNDC(e); ray.setFromCamera(ndc, camera);
+	const sphere = new THREE.Sphere(target, dragging.radius);
+	const p = new THREE.Vector3();
+	if (ray.ray.intersectSphere(sphere, p)) {
+		// keep lights out of the floor
+		p.y = Math.max(p.y, -1.2);
+		dragging.L.spot.position.copy(p); dragging.L.orb.position.copy(p);
+		invalidate();
+	}
+});
+const endDrag = () => { if (dragging) { dragging = null; controls.enabled = true; } };
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("wheel", (e) => {                     // shift + wheel on a selected light changes its distance
+	const sel = LIGHTS.find((L) => L.card.classList.contains("is-selected"));
+	if (!e.shiftKey || !sel) return;
+	e.preventDefault();
+	const d = sel.spot.position.clone().sub(target);
+	d.setLength(THREE.MathUtils.clamp(d.length() * (e.deltaY > 0 ? 1.06 : 0.94), 3, 16));
+	sel.spot.position.copy(target).add(d); sel.orb.position.copy(sel.spot.position); invalidate();
+}, { passive: false });
+
+/* ---------- Buttons ---------- */
+let handlesOn = true, spinning = false;
+const btn = (id) => document.getElementById(id);
+btn("handles").addEventListener("click", () => {
+	handlesOn = !handlesOn; btn("handles").setAttribute("aria-pressed", String(handlesOn));
+	LIGHTS.forEach((L) => (L.orb.visible = handlesOn && L.on)); invalidate();
+});
+btn("bowlToggle").addEventListener("click", () => {
+	parts.fishbowl.visible = !parts.fishbowl.visible; btn("bowlToggle").setAttribute("aria-pressed", String(parts.fishbowl.visible)); invalidate(true);
+});
+btn("spin").addEventListener("click", () => { spinning = !spinning; btn("spin").setAttribute("aria-pressed", String(spinning)); });
+btn("reset").addEventListener("click", () => {
+	camera.position.copy(HOME); controls.target.copy(VIEW); sculpture.rotation.set(0, 0, 0);
+	LIGHTS.forEach((L) => { L.spot.position.fromArray(L.pos); L.orb.position.copy(L.spot.position); });
+	controls.update(); invalidate();
+});
+document.querySelectorAll("[data-look]").forEach((b) => b.addEventListener("click", () => applyLook(b.dataset.look)));
+const dock = btn("dock");
+if (matchMedia("(max-width: 700px)").matches) dock.classList.add("is-collapsed");
+btn("more").addEventListener("click", () => { const open = !dock.classList.toggle("is-collapsed"); btn("more").setAttribute("aria-expanded", String(open)); });
+
+/* ---------- Raster pipeline ---------- */
+const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 8 });
+const composer = new EffectComposer(renderer, rt);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.5, 0.92);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+/* ---------- Ray tracer (loaded on demand) ---------- */
+let tracer = null, tracing = false, tracerLoading = false;
+async function setTracing(on) {
+	if (on && !tracer) {
+		if (tracerLoading) return;
+		tracerLoading = true;
+		btn("rt").textContent = "Loading ray tracer…";
+		try {
+			const { WebGLPathTracer } = await import("three-gpu-pathtracer");
+			tracer = new WebGLPathTracer(renderer);
+			tracer.tiles.set(2, 2);
+			tracer.minSamples = 1;
+			tracer.fadeDuration = 300;
+			tracer.renderScale = Math.min(1, 1.5 / renderer.getPixelRatio());
+			tracer.filterGlossyFactor = 0.5;
+			tracer.bounces = 12;
+			tracer.transmissiveBounces = 16;
+		} catch (err) {
+			statusEl.textContent = "Ray tracing isn't available in this browser.";
+			btn("rt").textContent = "Ray-traced";
+			tracerLoading = false;
+			return;
+		}
+		tracerLoading = false;
+		btn("rt").textContent = "Ray-traced";
+	}
+	tracing = on;
+	btn("rt").setAttribute("aria-pressed", String(on));
+	handleGroup.visible = !on || handlesOn;
+	parts.fishbowl.material = on ? bowlGlass : bowlShell;
+	if (on) { handleGroup.visible = false; tracer.setScene(scene, camera); }
+	invalidate(true);
+}
+btn("rt").addEventListener("click", () => setTracing(!tracing));
+
+/* ---------- Loop ---------- */
+let dirty = true, sceneDirty = false;
+function invalidate(structural) { dirty = true; if (structural) sceneDirty = true; }
+function resize() {
+	const w = innerWidth, h = innerHeight;
+	renderer.setSize(w, h, false);
+	composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
+	camera.aspect = w / h;
+	camera.fov = camera.aspect < 0.8 ? 44 : 32;
+	camera.updateProjectionMatrix();
+	invalidate(true);
+}
+addEventListener("resize", resize);
+
+const clock = new THREE.Clock();
+function frame() {
+	const dt = Math.min(clock.getDelta(), 0.05);
+	if (spinning && !reduceMotion) { sculpture.rotation.y += dt * 0.3; invalidate(); }
+	controls.update();
+	if (capturing) { requestAnimationFrame(frame); return; }
+	if (tracing && tracer) {
+		if (sceneDirty) { tracer.setScene(scene, camera); sceneDirty = false; dirty = false; }
+		else if (dirty) { tracer.updateCamera(); tracer.updateLights(); dirty = false; }
+		try {
+			tracer.renderSample();
+			statusEl.innerHTML = "Ray-traced · <b>" + Math.floor(tracer.samples) + "</b> samples";
+		} catch (err) {
+			console.error(err); setTracing(false); statusEl.textContent = "Ray tracing stopped on this device. Showing the real-time view.";
+		}
+	} else if (dirty) {
+		composer.render();
+		dirty = false; sceneDirty = false;
+	}
+	requestAnimationFrame(frame);
+}
+
+/* ---------- 4K still ---------- */
+let capturing = false;
+btn("capture").addEventListener("click", () => {
+	if (capturing) return;
+	capturing = true;
+	const b = btn("capture"); b.disabled = true; b.textContent = "Rendering…";
+	const W = 3840, H = 2160, dpr = renderer.getPixelRatio();
+	const handlesWere = handleGroup.visible; handleGroup.visible = false;
+	const finish = () => {
+		const url = renderer.domElement.toDataURL("image/png");
+		handleGroup.visible = handlesWere;
+		if (tracer) tracer.renderScale = Math.min(1, 1.5 / dpr);
+		renderer.setPixelRatio(dpr); resize();
+		const o = document.createElement("div"); o.className = "shot";
+		o.innerHTML = '<img alt="4K render of the HAYDEX sculpture"><p>3840 × 2160' + (tracing ? ", ray-traced" : "") + '. Right-click or long-press to save. Tap anywhere to close.</p>';
+		o.querySelector("img").src = url;
+		o.addEventListener("click", () => o.remove());
+		document.body.appendChild(o);
+		b.disabled = false; b.textContent = "Render 4K still"; capturing = false;
+	};
+	setTimeout(() => {
+		renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+		camera.aspect = W / H; camera.fov = 32; camera.updateProjectionMatrix();
+		if (tracing && tracer) {
+			tracer.renderScale = 1;
+			tracer.setScene(scene, camera);
+			const GOAL = 128;
+			const step = () => {
+				for (let i = 0; i < 4; i++) tracer.renderSample();
+				b.textContent = "Rendering " + Math.min(100, Math.round(tracer.samples / GOAL * 100)) + "%";
+				if (tracer.samples >= GOAL) finish(); else requestAnimationFrame(step);
+			};
+			step();
+		} else {
+			composer.setPixelRatio(1); composer.setSize(W, H); composer.render();
+			finish();
+		}
+	}, 30);
+});
+
+/* ---------- Load the sculpted head ---------- */
+const onModel = (gltf) => {
+	// bake the compressed model into plain positions at true size, then compute smooth normals
+	const head = new THREE.Group();
+	gltf.scene.updateMatrixWorld(true);
+	gltf.scene.traverse((o) => {
+		if (!o.isMesh) return;
+		const src = o.geometry.attributes.position, pos = new Float32Array(src.count * 3), v = new THREE.Vector3();
+		for (let i = 0; i < src.count; i++) { v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; }
+		let g = new THREE.BufferGeometry();
+		g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+		g.setIndex(Array.from(o.geometry.index.array));
+		g = mergeVertices(g, 1e-6);
+		g.computeVertexNormals();
+		head.add(new THREE.Mesh(g));
+	});
+	parts.head = head;
+	sculpture.add(head);
+	applyLook("porcelain");
+	resize();
+	let tris = 0;
+	sculpture.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+	statusEl.innerHTML = "<b>" + Math.round(tris).toLocaleString() + "</b> triangles · MSAA 8× · soft shadows";
+	document.getElementById("loading").classList.add("is-done");
+	window.__haydex = { renderer, scene, camera, composer, controls, sculpture, parts, applyLook, setTracing, LIGHTS, get tracer() { return tracer; }, ready: true };
+	requestAnimationFrame(frame);
+};
+const onModelError = (err) => { statusEl.textContent = "Couldn't load the sculpture model."; console.error(err); };
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const embedded = document.getElementById("model-data");
+if (embedded) {
+	try { loader.parse(Uint8Array.from(atob(embedded.textContent.trim()), (c) => c.charCodeAt(0)).buffer, "", onModel, onModelError); } catch (err) { onModelError(err); }
+} else {
+	loader.load(MODEL_URL, onModel, undefined, onModelError);
+}
+</script>
+</body>
+</html>
